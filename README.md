@@ -22,11 +22,11 @@ Windows may say "Windows protected your PC" because the app isn't signed yet. Cl
 ## Now Playing in OBS
 
 **Window Capture (simplest):**
-1. Click the **Spotify** tile (or Ctrl+Alt+1). The Now Playing window opens; resize it however you like.
+1. Click the **Spotify** tile (or Ctrl+Alt+1). The Now Playing window opens. Drag it wide and it becomes a long strip; keep it squarer and it's a box (or pick one in Settings).
 2. In OBS add a **Window Capture** source and pick `[CircusStreamGear.exe]: Now Playing - Stream Gear`.
 3. Keep the window open, not minimized. It can sit behind the game.
 
-**Browser source (see-through, optional):** click **Copy OBS link** and add an OBS **Browser** source with that address, 1920×1080. Options go on the end of the link: `?pos=br` (tl, tr, ml, mr, bl, br), `&scale=0.9`, `&hidepaused=0`, `&art=0`.
+**Browser source (see-through, optional):** click **Copy OBS link** and add an OBS **Browser** source with that address, 1920×1080. Options go on the end of the link: `?pos=br` (tl, tr, ml, mr, bl, br), `&layout=long`, `&scale=0.9`, `&hidepaused=0`, `&art=0`.
 
 Keeping music out of your VODs: turn on OBS's **Twitch VOD Track** (Settings → Output), capture Spotify as its own Application Audio source, and untick the VOD track for it in Advanced Audio Properties.
 

@@ -56,6 +56,23 @@
   @keyframes swap { 0% { box-shadow: 0 0 0 1px #000, 0 0 0 0 rgba(217,163,90,0); }
     30% { box-shadow: 0 0 0 1px #000, 0 0 26px 4px rgba(217,163,90,.55); } 100% { box-shadow: 0 0 0 1px #000, 0 8px 24px rgba(0,0,0,.6); } }
 
+  /* Long layout */
+  .card.long { display: none; width: 760px; height: 54px; position: relative; align-items: center; gap: 12px; padding: 0 14px 0 6px;
+               background: radial-gradient(ellipse at 70% 0%, rgba(217,163,90,.10), transparent 60%), linear-gradient(90deg, rgba(12,10,8,.96), rgba(28,18,10,.92)); }
+  .long .art { width: 40px; height: 40px; }
+  .long .art svg { width: 20px; height: 20px; }
+  .long .lhead { flex-shrink: 0; display: flex; flex-direction: column; gap: 3px; padding-right: 12px; border-right: 1px solid var(--bronze); }
+  .long .lhead .title { font-weight: 700; font-size: 11px; letter-spacing: 1.6px; }
+  .long .state { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--dim); }
+  .long .lmeta { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; }
+  .long .song { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 17px; }
+  .long .sep { color: var(--bronze-hi); flex-shrink: 0; }
+  .long .artist { flex-shrink: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 18px; }
+  .long .ltime { flex-shrink: 0; font-size: 11.5px; color: var(--dim); }
+  .long .lbar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; margin: 0; }
+  body.layout-long .card.box { display: none; }
+  body.layout-long .card.long { display: flex; }
+
   /* Window mode (?window=1): the box fills its own app window, for OBS Window Capture. */
   body.win { background: #0c0a08; }
   body.win .wrap { top: 0; left: 0; right: auto; bottom: auto; translate: none; transform-origin: top left; }
@@ -67,20 +84,33 @@
 </head>
 <body>
 <div id="wrap" class="wrap hidden">
-  <div id="card" class="card">
-    <div class="head"><span class="title cinzel goldtext" id="label">NOW PLAYING</span>
-      <span class="state" id="state"><span class="bars"><i></i><i></i><i></i></span><span id="stateText">live</span></span></div>
+  <div class="card box">
+    <div class="head"><span class="title cinzel goldtext" data-f="label">NOW PLAYING</span>
+      <span class="state" data-f="state"><span class="bars"><i></i><i></i><i></i></span><span data-f="stateText">live</span></span></div>
     <div class="body">
-      <div class="art" id="art">
+      <div class="art" data-f="art">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#d9a35a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
       </div>
       <div class="meta">
-        <div class="song cinzel goldtext" id="song">&nbsp;</div>
-        <div class="artist lore" id="artist">&nbsp;</div>
-        <div class="bar"><b id="prog"></b></div>
-        <div class="times"><span id="pos">0:00</span><span id="dur">0:00</span></div>
+        <div class="song cinzel goldtext" data-f="song">&nbsp;</div>
+        <div class="artist lore" data-f="artist">&nbsp;</div>
+        <div class="bar"><b data-f="prog"></b></div>
+        <div class="times"><span data-f="pos">0:00</span><span data-f="dur">0:00</span></div>
       </div>
     </div>
+  </div>
+  <!-- Long layout: one strip. Art | label + state | song · artist | time, progress along the bottom. -->
+  <div class="card long">
+    <div class="art" data-f="art">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d9a35a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+    </div>
+    <div class="lhead">
+      <span class="title cinzel goldtext" data-f="label">NOW PLAYING</span>
+      <span class="state" data-f="state"><span class="bars"><i></i><i></i><i></i></span><span data-f="stateText">live</span></span>
+    </div>
+    <div class="lmeta"><span class="song cinzel goldtext" data-f="song">&nbsp;</span><span class="sep">·</span><span class="artist lore" data-f="artist">&nbsp;</span></div>
+    <div class="ltime"><span data-f="pos">0:00</span> / <span data-f="dur">0:00</span></div>
+    <div class="bar lbar"><b data-f="prog"></b></div>
   </div>
 </div>
 
@@ -94,6 +124,7 @@
    &label=NOW PLAYING               header text
    &demo=1                          fake songs, to preview the look
    &window=1                        fill the window, never hide (the app's Now Playing window)
+   &layout=auto                     box | long | auto (auto: long when the window is wide; box outside window mode)
 ========================================================= */
 const P = new URLSearchParams(location.search);
 const SOURCE = P.get('source') || '/np.json';
@@ -107,9 +138,13 @@ let DEMO = P.get('demo') === '1';
 
 document.documentElement.style.setProperty('--scale', parseFloat(P.get('scale')) || 1);
 const $ = id => document.getElementById(id);
+const F = name => document.querySelectorAll('[data-f="' + name + '"]');
+const each = (name, fn) => F(name).forEach(fn);
+const LAYOUT = (P.get('layout') || (P.get('window') === '1' ? 'auto' : 'box')).toLowerCase();
+const visibleCard = () => document.querySelector(document.body.classList.contains('layout-long') ? '.card.long' : '.card.box');
 $('wrap').classList.add('pos-' + POS);
-if (P.get('label')) $('label').textContent = P.get('label');
-if (!SHOW_ART) $('art').style.display = 'none';
+if (P.get('label')) each('label', e => e.textContent = P.get('label'));
+if (!SHOW_ART) each('art', e => e.style.display = 'none');
 
 function fmt(ms) {
   if (!isFinite(ms) || ms < 0) ms = 0;
@@ -126,16 +161,17 @@ function show(info) {
   if (idle) { info = Object.assign({}, info, { title: 'Nothing playing', artist: 'Spotify is quiet', cover: '' }); }
   if (key !== lastKey && info.title) {
     lastKey = key;
-    $('song').textContent = info.title;
-    $('artist').textContent = info.artist || '';
-    const art = $('art');
-    if (info.cover) { art.style.backgroundImage = 'url("' + String(info.cover).replace(/"/g, '%22') + '")'; art.classList.add('has-img'); }
-    else { art.style.backgroundImage = ''; art.classList.remove('has-img'); }
-    const c = $('card'); c.classList.remove('swap'); void c.offsetWidth; c.classList.add('swap');
+    each('song', e => e.textContent = info.title);
+    each('artist', e => e.textContent = info.artist || '');
+    each('art', art => {
+      if (info.cover) { art.style.backgroundImage = 'url("' + String(info.cover).replace(/"/g, '%22') + '")'; art.classList.add('has-img'); }
+      else { art.style.backgroundImage = ''; art.classList.remove('has-img'); }
+    });
+    const c = visibleCard(); c.classList.remove('swap'); void c.offsetWidth; c.classList.add('swap');
   }
   state = { playing: !!info.playing, progress: info.progress || 0, duration: info.duration || 0, at: Date.now() };
-  $('state').classList.toggle('paused', !state.playing);
-  $('stateText').textContent = idle ? 'idle' : (state.playing ? 'live' : 'paused');
+  each('state', e => e.classList.toggle('paused', !state.playing));
+  each('stateText', e => e.textContent = idle ? 'idle' : (state.playing ? 'live' : 'paused'));
   const hide = !info.title || (HIDE_PAUSED && !state.playing);
   $('wrap').classList.toggle('hidden', hide);
   tick();
@@ -145,9 +181,9 @@ function tick() {
   let p = state.progress;
   if (state.playing) p += Date.now() - state.at;
   if (state.duration) p = Math.min(p, state.duration);
-  $('prog').style.width = state.duration ? (100 * p / state.duration).toFixed(2) + '%' : '0%';
-  $('pos').textContent = fmt(p);
-  $('dur').textContent = state.duration ? fmt(state.duration) : '';
+  each('prog', e => e.style.width = state.duration ? (100 * p / state.duration).toFixed(2) + '%' : '0%');
+  each('pos', e => e.textContent = fmt(p));
+  each('dur', e => e.textContent = state.duration ? fmt(state.duration) : '');
 }
 setInterval(tick, 500);
 
@@ -209,8 +245,18 @@ function startDemo() {
 
 /* Window mode: scale the 290px card to fill the window. */
 function fitWindow() {
+  const long = LAYOUT === 'long' || (LAYOUT === 'auto' && window.innerWidth / window.innerHeight > 4.2);
+  document.body.classList.toggle('layout-long', long);
   if (!WIN) return;
-  const c = $('card');
+  const c = visibleCard();
+  if (long) {
+    // Long strip: scale to the window's height, then stretch the strip to fill the full width.
+    const s = Math.max(0.5, window.innerHeight / 54);
+    document.documentElement.style.setProperty('--scale', s.toFixed(4));
+    c.style.width = Math.max(420, window.innerWidth / s) + 'px';
+    return;
+  }
+  c.style.width = '';
   const s = Math.max(0.5, Math.min(window.innerWidth / c.offsetWidth, window.innerHeight / c.offsetHeight));
   document.documentElement.style.setProperty('--scale', s.toFixed(4));
 }

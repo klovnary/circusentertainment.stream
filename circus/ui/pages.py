@@ -230,6 +230,8 @@ def settings_page(ctx) -> None:
             ui.html('<div class="st">Spotify · Now Playing</div>', sanitize=False)
             ui.switch("Track what's playing", value=s["spotify_tracking"],
                       on_change=lambda e: ctx.np.set_tracking(e.value)).props("dark dense color=amber")
+            ui.radio({"auto": "Auto: long strip when the window is wide, box when it isn't", "box": "Always the box", "long": "Always the long strip"},
+                     value=s["np_layout"], on_change=lambda e: ctx.windows.set_np_layout(e.value)).props("dark dense color=amber")
             ui.switch("Keep the Now Playing window above other windows", value=s["np_on_top"],
                       on_change=lambda e: ctx.windows.set_np_on_top(e.value)).props("dark dense color=amber")
             ui.html('<div class="hint">Show it on stream: OBS → add a <b>Window Capture</b> source → pick '

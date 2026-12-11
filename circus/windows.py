@@ -130,7 +130,7 @@ class Windows:
 
     def toggle_np(self) -> None:
         """The Now Playing box in its own window, for OBS Window Capture. Its title stays the same so OBS finds it."""
-        url = self.base + "/overlay/now-playing?window=1&hidepaused=0"
+        url = self.np_url()
         if self.np:
             self.close("np")
             return
@@ -144,6 +144,14 @@ class Windows:
             background_color=BG, text_select=False, focus=False)
         self._remember(self.np, "np_window")
         self.np.events.closed += lambda: setattr(self, "np", None)
+
+    def np_url(self) -> str:
+        return f"{self.base}/overlay/now-playing?window=1&hidepaused=0&layout={self.ctx.settings['np_layout']}"
+
+    def set_np_layout(self, value: str) -> None:
+        self.ctx.settings["np_layout"] = value
+        if self.np:
+            _safe(lambda: self.np.load_url(self.np_url()))
 
     def set_np_on_top(self, value: bool) -> None:
         self.ctx.settings["np_on_top"] = value
