@@ -34,14 +34,16 @@ DEFAULTS = {
     "hotkeys": True,                  # Ctrl+Alt+1..4 work while a game has focus
     "bar_on_top": True,
     "chat_on_top": False,
+    "np_on_top": False,              # the Now Playing window
     "port": 17608,                    # fixed, so OBS browser-source links keep working
     "check_updates": True,
     "launcher": {"x": None, "y": None},
     "bar": {"x": None, "y": None},
     "chat": {"width": 380, "height": 640, "x": None, "y": None},
+    "np_window": {"width": 390, "height": 130, "x": None, "y": None},
 }
 
-TOOLS = {"spotify": "Spotify tracker", "obs": "OBS", "twitch": "Twitch", "chat": "Twitch Chat"}
+TOOLS = {"spotify": "Now Playing", "obs": "OBS", "twitch": "Twitch", "chat": "Twitch Chat"}
 
 
 class Settings:

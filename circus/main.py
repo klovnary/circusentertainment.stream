@@ -70,11 +70,13 @@ class Context:
 
     # ------------------------------------------------------------ the four tools
     def act_spotify(self) -> None:
-        if not self.np.available:
-            self.toast("The Spotify tracker needs Windows 10 or newer.")
-            return
-        self.np.set_tracking(not self.np.tracking)
-        self.toast("Spotify tracker on." if self.np.tracking else "Spotify tracker off.")
+        """Spotify tile / Ctrl+Alt+1: open or close the Now Playing window (and make sure tracking is on)."""
+        if self.np.available and not self.np.tracking:
+            self.np.set_tracking(True)
+        if self.windows:
+            self.windows.toggle_np()
+            if not self.np.available:
+                self.toast("Song info needs Windows 10 or newer.")
 
     def act_obs(self) -> None:
         result = obs.launch(self.settings)
@@ -97,8 +99,11 @@ class Context:
 
     def start_show(self) -> None:
         want = self.settings["start_set"]
-        if "spotify" in want and self.np.available and not self.np.tracking:
-            self.np.set_tracking(True)
+        if "spotify" in want:
+            if self.np.available and not self.np.tracking:
+                self.np.set_tracking(True)
+            if self.windows and not self.windows.np_open:
+                self.windows.toggle_np()
         if "obs" in want:
             obs.launch(self.settings)
         if "twitch" in want:

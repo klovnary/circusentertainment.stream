@@ -68,15 +68,16 @@ def render_launcher(ctx) -> str:
     keys = LABEL if s["hotkeys"] else {k: "" for k in LABEL}
 
     # Spotify
+    win = ctx.windows.np_open
     if not np.available:
-        sp_sub, sp_state, sp_on = "Needs Windows 10 or newer", "Unavailable", False
+        sp_sub = "Needs Windows 10 or newer"
     elif not np.tracking:
-        sp_sub, sp_state, sp_on = "Off · click to start", "Off", False
+        sp_sub = "Tracking off (Settings)"
     else:
         line = np.song_line()
         snap = np.snapshot()
-        sp_sub = (("Paused · " if snap["status"] == "paused" else "") + line) if line else "Waiting for a song"
-        sp_state, sp_on = "Tracking", True
+        sp_sub = (("Paused · " if snap["status"] == "paused" else "") + line) if line else "Now Playing window · no song yet"
+    sp_state, sp_on = ("Window open" if win else "Closed"), win
     # OBS
     if obs_on:
         ob_sub, ob_state = "OBS Studio is open", "Running"
@@ -148,10 +149,11 @@ def bar_page(ctx) -> None:
 def render_bar(ctx) -> str:
     s, np = ctx.settings, ctx.np
     line = np.song_line() if np.tracking else ""
-    song = (f'<a class="song" onclick="emitEvent(\'spotify\')" title="Spotify tracker on. Click to turn it off.">{icon(MUSIC, 13)}<span>{esc(line)}</span></a>'
+    tip = "Close the Now Playing window" if ctx.windows.np_open else "Open the Now Playing window"
+    song = (f'<a class="song" onclick="emitEvent(\'spotify\')" title="{tip}">{icon(MUSIC, 13)}<span>{esc(line)}</span></a>'
             if line else
-            f'<a class="song idle" onclick="emitEvent(\'spotify\')">{icon(MUSIC, 13, "#a89a80")}<span>'
-            f'{"Waiting for Spotify" if np.tracking else "Spotify tracker off · click to start"}</span></a>')
+            f'<a class="song idle" onclick="emitEvent(\'spotify\')" title="{tip}">{icon(MUSIC, 13, "#a89a80")}<span>'
+            f'{"No song yet" if np.tracking else "Song tracking off (Settings)"}</span></a>')
     air = (f'<span class="air"><span class="dot red"></span>Show {clock(time.time() - ctx.show_started)}</span>'
            if ctx.show_started else "")
     toast = ctx.toast_text()
@@ -225,13 +227,18 @@ def settings_page(ctx) -> None:
 
         # Spotify
         with ui.column().classes("sec w-full gap-1"):
-            ui.html('<div class="st">Spotify tracker</div>', sanitize=False)
+            ui.html('<div class="st">Spotify · Now Playing</div>', sanitize=False)
             ui.switch("Track what's playing", value=s["spotify_tracking"],
                       on_change=lambda e: ctx.np.set_tracking(e.value)).props("dark dense color=amber")
+            ui.switch("Keep the Now Playing window above other windows", value=s["np_on_top"],
+                      on_change=lambda e: ctx.windows.set_np_on_top(e.value)).props("dark dense color=amber")
+            ui.html('<div class="hint">Show it on stream: OBS → add a <b>Window Capture</b> source → pick '
+                    '"[CircusStreamGear.exe]: Now Playing - Stream Gear". Keep the window open (not minimized), it can sit behind the game.</div>',
+                    sanitize=False)
             ui.switch("Only follow the Spotify app (off: whatever Windows says is playing)", value=bool(s["spotify_app"]),
                       on_change=lambda e: s.__setitem__("spotify_app", "spotify" if e.value else "")).props("dark dense color=amber")
             link = ctx.overlay_url()
-            ui.html(f'<div class="hint" style="margin-top:6px">OBS Browser source (1920×1080): <span style="color:#e8dcc0">{esc(link)}</span></div>',
+            ui.html(f'<div class="hint" style="margin-top:6px">Or use a Browser source instead (1920×1080, see-through): <span style="color:#e8dcc0">{esc(link)}</span></div>',
                     sanitize=False)
 
             def copy():
@@ -244,7 +251,7 @@ def settings_page(ctx) -> None:
         with ui.column().classes("sec w-full gap-1"):
             ui.html('<div class="st">Start the show opens</div>', sanitize=False)
             row = ui.row().classes("gap-4")
-            for key, name in (("spotify", "Spotify tracker"), ("obs", "OBS"), ("twitch", "Twitch"), ("chat", "Twitch Chat")):
+            for key, name in (("spotify", "Now Playing window"), ("obs", "OBS"), ("twitch", "Twitch"), ("chat", "Twitch Chat")):
                 def toggle(e, key=key):
                     cur = [t for t in s["start_set"] if t != key]
                     if e.value:

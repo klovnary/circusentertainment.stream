@@ -16,7 +16,7 @@ BG = "#0c0a08"
 class Windows:
     def __init__(self, ctx, base_url: str):
         self.ctx, self.base = ctx, base_url
-        self.launcher = self.bar = self.settings_win = self.chat = None
+        self.launcher = self.bar = self.settings_win = self.chat = self.np = None
         try:
             import webview
             self.webview = webview
@@ -122,6 +122,33 @@ class Windows:
             "Settings · Stream Gear", self.base + "/settings", width=560, height=600, resizable=True,
             min_size=(480, 420), background_color=BG)
         self.settings_win.events.closed += lambda: setattr(self, "settings_win", None)
+
+    # ------------------------------------------------------------ Now Playing window
+    @property
+    def np_open(self) -> bool:
+        return self.np is not None
+
+    def toggle_np(self) -> None:
+        """The Now Playing box in its own window, for OBS Window Capture. Its title stays the same so OBS finds it."""
+        url = self.base + "/overlay/now-playing?window=1&hidepaused=0"
+        if self.np:
+            self.close("np")
+            return
+        if not self.webview:
+            webbrowser.open(url)
+            return
+        g = self.ctx.settings["np_window"]
+        self.np = self.webview.create_window(
+            "Now Playing - Stream Gear", url, width=g["width"], height=g["height"], x=g["x"], y=g["y"],
+            resizable=True, min_size=(200, 70), on_top=self.ctx.settings["np_on_top"],
+            background_color=BG, text_select=False, focus=False)
+        self._remember(self.np, "np_window")
+        self.np.events.closed += lambda: setattr(self, "np", None)
+
+    def set_np_on_top(self, value: bool) -> None:
+        self.ctx.settings["np_on_top"] = value
+        if self.np:
+            _safe(lambda: setattr(self.np, "on_top", value))
 
     @property
     def chat_open(self) -> bool:

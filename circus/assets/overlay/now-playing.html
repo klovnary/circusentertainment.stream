@@ -56,6 +56,11 @@
   @keyframes swap { 0% { box-shadow: 0 0 0 1px #000, 0 0 0 0 rgba(217,163,90,0); }
     30% { box-shadow: 0 0 0 1px #000, 0 0 26px 4px rgba(217,163,90,.55); } 100% { box-shadow: 0 0 0 1px #000, 0 8px 24px rgba(0,0,0,.6); } }
 
+  /* Window mode (?window=1): the box fills its own app window, for OBS Window Capture. */
+  body.win { background: #0c0a08; }
+  body.win .wrap { top: 0; left: 0; right: auto; bottom: auto; translate: none; transform-origin: top left; }
+  body.win .card { box-shadow: none; }
+  body.win .wrap.hidden { opacity: 1; }
   .status { position: absolute; left: 12px; bottom: 10px; font-size: 11px; color: var(--muted); background: var(--panel);
             border: 1px solid var(--line); padding: 3px 8px; }
 </style>
@@ -88,6 +93,7 @@
    &art=1                           0 hides cover art
    &label=NOW PLAYING               header text
    &demo=1                          fake songs, to preview the look
+   &window=1                        fill the window, never hide (the app's Now Playing window)
 ========================================================= */
 const P = new URLSearchParams(location.search);
 const SOURCE = P.get('source') || '/np.json';
@@ -95,6 +101,8 @@ const POS = ['tl','tr','ml','mr','bl','br'].includes(P.get('pos')) ? P.get('pos'
 const HIDE_PAUSED = P.get('hidepaused') !== '0';
 const SHOW_ART = P.get('art') !== '0';
 const IN_OBS = !!window.obsstudio;
+const WIN = P.get('window') === '1';
+if (WIN) document.body.classList.add('win');
 let DEMO = P.get('demo') === '1';
 
 document.documentElement.style.setProperty('--scale', parseFloat(P.get('scale')) || 1);
@@ -114,6 +122,8 @@ let lastKey = '', state = { playing: false, progress: 0, duration: 0, at: Date.n
 function show(info) {
   // info: { title, artist, cover, playing, progress(ms), duration(ms) }
   const key = (info.title || '') + '|' + (info.artist || '');
+  const idle = WIN && !info.title;
+  if (idle) { info = Object.assign({}, info, { title: 'Nothing playing', artist: 'Spotify is quiet', cover: '' }); }
   if (key !== lastKey && info.title) {
     lastKey = key;
     $('song').textContent = info.title;
@@ -125,7 +135,7 @@ function show(info) {
   }
   state = { playing: !!info.playing, progress: info.progress || 0, duration: info.duration || 0, at: Date.now() };
   $('state').classList.toggle('paused', !state.playing);
-  $('stateText').textContent = state.playing ? 'live' : 'paused';
+  $('stateText').textContent = idle ? 'idle' : (state.playing ? 'live' : 'paused');
   const hide = !info.title || (HIDE_PAUSED && !state.playing);
   $('wrap').classList.toggle('hidden', hide);
   tick();
@@ -173,7 +183,7 @@ async function poll() {
     if (info) show(info);
   } catch (e) {
     fails++;
-    if (!IN_OBS && fails >= 2) startDemo();           // outside OBS with nothing to read: show the look
+    if (!IN_OBS && !WIN && fails >= 2) startDemo();           // outside OBS with nothing to read: show the look
     else if (P.get('debug') === '1') status('waiting for ' + SOURCE + '…');
   }
 }
@@ -196,6 +206,15 @@ function startDemo() {
   };
   next(); demoTimer = setInterval(next, 9000);
 }
+
+/* Window mode: scale the 290px card to fill the window. */
+function fitWindow() {
+  if (!WIN) return;
+  const c = $('card');
+  const s = Math.max(0.5, Math.min(window.innerWidth / c.offsetWidth, window.innerHeight / c.offsetHeight));
+  document.documentElement.style.setProperty('--scale', s.toFixed(4));
+}
+addEventListener('resize', fitWindow); addEventListener('load', fitWindow); fitWindow();
 
 if (DEMO) startDemo(); else { poll(); setInterval(poll, 1500); }
 </script>
