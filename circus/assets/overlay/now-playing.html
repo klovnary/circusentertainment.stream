@@ -57,21 +57,24 @@
     30% { box-shadow: 0 0 0 1px #000, 0 0 26px 4px rgba(217,163,90,.55); } 100% { box-shadow: 0 0 0 1px #000, 0 8px 24px rgba(0,0,0,.6); } }
 
   /* Long layout */
-  .card.long { display: none; width: 760px; height: 54px; position: relative; align-items: center; gap: 12px; padding: 0 14px 0 6px;
+  .card.long { display: none; box-sizing: border-box; width: auto; height: 54px; position: relative; align-items: center; gap: 12px; padding: 0 14px 0 6px;
                background: radial-gradient(ellipse at 70% 0%, rgba(217,163,90,.10), transparent 60%), linear-gradient(90deg, rgba(12,10,8,.96), rgba(28,18,10,.92)); }
   .long .art { width: 40px; height: 40px; }
   .long .art svg { width: 20px; height: 20px; }
   .long .lhead { flex-shrink: 0; display: flex; flex-direction: column; gap: 3px; padding-right: 12px; border-right: 1px solid var(--bronze); }
   .long .lhead .title { font-weight: 700; font-size: 11px; letter-spacing: 1.6px; }
   .long .state { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--dim); }
-  .long .lmeta { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; }
-  .long .song { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 17px; }
-  .long .sep { color: var(--bronze-hi); flex-shrink: 0; }
-  .long .artist { flex-shrink: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 18px; }
+  .long .lmeta { flex: 1 0 auto; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+  .long .song { font-size: 17px; }
+  .long .sep { color: var(--bronze-hi); }
+  .long .artist { font-size: 18px; }
+  .long .album { font-size: 13px; color: var(--muted); }
+  .long .ltime { margin-left: 10px; font-variant-numeric: tabular-nums; }
   .long .ltime { flex-shrink: 0; font-size: 11.5px; color: var(--dim); }
   .long .lbar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; margin: 0; }
   body.layout-long .card.box { display: none; }
-  body.layout-long .card.long { display: flex; }
+  body.layout-long .card.long { display: inline-flex; }
+  body.win.layout-long .wrap { top: var(--top, 0px); }
 
   /* Window mode (?window=1): the box fills its own app window, for OBS Window Capture. */
   body.win { background: #0c0a08; }
@@ -99,16 +102,12 @@
       </div>
     </div>
   </div>
-  <!-- Long layout: one strip. Art | label + state | song · artist | time, progress along the bottom. -->
+  <!-- Long layout: one strip. Art | song · artist · album (always in full, the strip shrinks to fit) | time, progress along the bottom. -->
   <div class="card long">
     <div class="art" data-f="art">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d9a35a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
     </div>
-    <div class="lhead">
-      <span class="title cinzel goldtext" data-f="label">NOW PLAYING</span>
-      <span class="state" data-f="state"><span class="bars"><i></i><i></i><i></i></span><span data-f="stateText">live</span></span>
-    </div>
-    <div class="lmeta"><span class="song cinzel goldtext" data-f="song">&nbsp;</span><span class="sep">·</span><span class="artist lore" data-f="artist">&nbsp;</span></div>
+    <div class="lmeta"><span class="song cinzel goldtext" data-f="song">&nbsp;</span><span class="sep">·</span><span class="artist lore" data-f="artist">&nbsp;</span><span class="sep" data-f="albumSep">·</span><span class="album" data-f="album"></span></div>
     <div class="ltime"><span data-f="pos">0:00</span> / <span data-f="dur">0:00</span></div>
     <div class="bar lbar"><b data-f="prog"></b></div>
   </div>
@@ -163,6 +162,8 @@ function show(info) {
     lastKey = key;
     each('song', e => e.textContent = info.title);
     each('artist', e => e.textContent = info.artist || '');
+    each('album', e => e.textContent = info.album || '');
+    each('albumSep', e => e.style.display = info.album ? '' : 'none');
     each('art', art => {
       if (info.cover) { art.style.backgroundImage = 'url("' + String(info.cover).replace(/"/g, '%22') + '")'; art.classList.add('has-img'); }
       else { art.style.backgroundImage = ''; art.classList.remove('has-img'); }
@@ -175,6 +176,7 @@ function show(info) {
   const hide = !info.title || (HIDE_PAUSED && !state.playing);
   $('wrap').classList.toggle('hidden', hide);
   tick();
+  fitWindow();                              // after the time is filled in, so the whole line is measured
 }
 
 function tick() {
@@ -196,6 +198,7 @@ function normalize(d) {
   return {
     title: d.title || d.name || d.song || '',
     artist: artists,
+    album: d.album || d.album_title || '',
     cover: d.cover_url || d.cover || d.albumArt || d.image || '',
     playing: !!playing,
     progress: +d.progress || +d.position || 0,
@@ -238,7 +241,7 @@ function startDemo() {
   let i = 0;
   const next = () => {
     const [t, a, d] = FAKE[i++ % FAKE.length];
-    show({ title: t, artist: a, cover: '', playing: true, progress: 20000, duration: d });
+    show({ title: t, artist: a, album: 'Greatest Exiles, Vol. 2', cover: '', playing: true, progress: 20000, duration: d });
   };
   next(); demoTimer = setInterval(next, 9000);
 }
@@ -250,10 +253,17 @@ function fitWindow() {
   if (!WIN) return;
   const c = visibleCard();
   if (long) {
-    // Long strip: scale to the window's height, then stretch the strip to fill the full width.
-    const s = Math.max(0.5, window.innerHeight / 54);
+    // Long strip: everything shows in full. Measure it at its natural width, then scale it so the
+    // whole line fits the window (never taller than the window), stretch it to the full width,
+    // and centre it top to bottom.
+    // Measure the whole line: up to the right edge of the time, plus the strip's right padding and border.
+    c.style.width = 'max-content';
+    const t = c.querySelector('.ltime');
+    const natural = t.offsetLeft + t.offsetWidth + 16;
+    const s = Math.max(0.3, Math.min(window.innerHeight / 54, window.innerWidth / natural));
     document.documentElement.style.setProperty('--scale', s.toFixed(4));
-    c.style.width = Math.max(420, window.innerWidth / s) + 'px';
+    c.style.width = (window.innerWidth / s) + 'px';
+    document.documentElement.style.setProperty('--top', ((window.innerHeight - 54 * s) / 2).toFixed(1) + 'px');
     return;
   }
   c.style.width = '';
