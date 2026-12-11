@@ -1,0 +1,154 @@
+"""The app's windows (pywebview): the launcher, the quick bar, the Settings window and the pop-out
+Twitch chat. The launcher and quick bar are frameless and draw their own bronze title bar.
+If pywebview can't start, everything opens in your browser instead."""
+from __future__ import annotations
+
+import threading
+import webbrowser
+from pathlib import Path
+
+from . import twitch
+
+ICON = Path(__file__).parent / "assets" / "icon.ico"
+BG = "#0c0a08"
+
+
+class Windows:
+    def __init__(self, ctx, base_url: str):
+        self.ctx, self.base = ctx, base_url
+        self.launcher = self.bar = self.settings_win = self.chat = None
+        try:
+            import webview
+            self.webview = webview
+        except Exception:
+            self.webview = None
+
+    # ------------------------------------------------------------ helpers
+    def _remember(self, w, key: str) -> None:
+        geo = self.ctx.settings[key]
+
+        def moved(x, y):
+            geo["x"], geo["y"] = x, y
+            self.ctx.settings.save()
+
+        w.events.moved += moved
+        if "width" in geo:
+            def resized(width, height):
+                geo["width"], geo["height"] = width, height
+                self.ctx.settings.save()
+            w.events.resized += resized
+
+    def _later(self, fn, delay=0.25):
+        threading.Timer(delay, fn).start()
+
+    def _destroy(self, w):
+        if w:
+            self._later(lambda: _safe(w.destroy))
+
+    # ------------------------------------------------------------ start
+    def run(self) -> None:
+        if self.webview:
+            try:
+                self._make_launcher()
+                self.webview.start(private_mode=False, icon=str(ICON))
+                return
+            except Exception as exc:        # e.g. the WebView2 runtime is missing
+                print(f"pywebview could not start ({exc}); using your browser instead.")
+                self.webview = None
+        webbrowser.open(self.base + "/launcher")
+        threading.Event().wait()            # keep the server alive; Ctrl+C to quit
+
+    # ------------------------------------------------------------ launcher / bar
+    def _make_launcher(self):
+        g = self.ctx.settings["launcher"]
+        self.launcher = self.webview.create_window(
+            "Circus Entertainment Stream Gear", self.base + "/launcher", width=640, height=440, x=g["x"], y=g["y"],
+            resizable=False, frameless=True, easy_drag=False, background_color=BG, text_select=False)
+        self._remember(self.launcher, "launcher")
+        self.launcher.events.closed += lambda: setattr(self, "launcher", None)
+
+    def _make_bar(self):
+        g = self.ctx.settings["bar"]
+        self.bar = self.webview.create_window(
+            "Stream Gear · Quick bar", self.base + "/bar", width=540, height=72, x=g["x"], y=g["y"],
+            resizable=False, frameless=True, easy_drag=False, on_top=self.ctx.settings["bar_on_top"],
+            background_color=BG, text_select=False, focus=False)
+        self._remember(self.bar, "bar")
+        self.bar.events.closed += lambda: setattr(self, "bar", None)
+
+    def show_bar(self) -> None:
+        """Start the show → the launcher shrinks to the quick bar."""
+        if not self.webview:
+            webbrowser.open(self.base + "/bar")
+            return
+        if not self.bar:
+            self._make_bar()
+        w, self.launcher = self.launcher, None
+        self._destroy(w)
+
+    def show_launcher(self) -> None:
+        if not self.webview:
+            webbrowser.open(self.base + "/launcher")
+            return
+        if not self.launcher:
+            self._make_launcher()
+        w, self.bar = self.bar, None
+        self._destroy(w)
+
+    def minimize(self, which: str) -> None:
+        w = getattr(self, which, None)
+        if w:
+            _safe(w.minimize)
+
+    def close(self, which: str) -> None:
+        w = getattr(self, which, None)
+        setattr(self, which, None)
+        self._destroy(w)
+
+    def set_bar_on_top(self, value: bool) -> None:
+        self.ctx.settings["bar_on_top"] = value
+        if self.bar:
+            _safe(lambda: setattr(self.bar, "on_top", value))
+
+    # ------------------------------------------------------------ settings / chat
+    def open_settings(self) -> None:
+        if not self.webview:
+            webbrowser.open(self.base + "/settings")
+            return
+        if self.settings_win:
+            _safe(self.settings_win.show)
+            return
+        self.settings_win = self.webview.create_window(
+            "Settings · Stream Gear", self.base + "/settings", width=560, height=600, resizable=True,
+            min_size=(480, 420), background_color=BG)
+        self.settings_win.events.closed += lambda: setattr(self, "settings_win", None)
+
+    @property
+    def chat_open(self) -> bool:
+        return self.chat is not None
+
+    def toggle_chat(self) -> bool:
+        """Opens or closes the pop-out chat. False if no channel is set yet."""
+        ch = self.ctx.settings["twitch_channel"]
+        if not ch:
+            return False
+        if self.chat:
+            self.close("chat")
+            return True
+        if not self.webview:
+            webbrowser.open(twitch.chat_url(ch))
+            return True
+        g = self.ctx.settings["chat"]
+        self.chat = self.webview.create_window(
+            f"Twitch Chat · {ch}", twitch.chat_url(ch), width=g["width"], height=g["height"], x=g["x"], y=g["y"],
+            resizable=True, min_size=(300, 300), on_top=self.ctx.settings["chat_on_top"], background_color="#18181b")
+        self._remember(self.chat, "chat")
+        self.chat.events.closed += lambda: setattr(self, "chat", None)
+        return True
+
+
+def _safe(fn):
+    try:
+        fn()
+    except Exception:
+        pass

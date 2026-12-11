@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Now Playing</title>
+<style>
+  @font-face { font-family: 'Cinzel'; src: url('/fonts/Cinzel.ttf') format('truetype'); font-weight: 400 900; }
+  @font-face { font-family: 'Cormorant Garamond'; src: url('/fonts/CormorantGaramond-Italic.ttf') format('truetype'); font-style: italic; font-weight: 300 700; }
+  :root { --scale: 1; --bg:#0c0a08; --panel:#120d08; --line:#3a2c1a; --bronze:#4a3820; --bronze-hi:#8a6431;
+          --accent:#d9a35a; --gold:#eed490; --text:#e8dcc0; --muted:#a89a80; --dim:#7a6e5a; }
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: transparent; }
+  body { font-family: 'DejaVu Sans', Verdana, sans-serif; color: var(--text); }
+  body.demo { background: radial-gradient(ellipse at 30% 40%, #2a2418, #0b0907 70%); }
+
+  .goldtext { background: linear-gradient(180deg, #fff4da, #ecd29a 48%, #b98a45); -webkit-background-clip: text;
+              background-clip: text; color: transparent; }
+  .cinzel { font-family: 'Cinzel', 'Trajan Pro', Georgia, serif; }
+  .lore { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-weight: 600; }
+
+  .wrap { position: absolute; transform: scale(var(--scale)); transition: opacity .6s ease, translate .6s ease; }
+  .wrap.hidden { opacity: 0; }
+  .pos-tl { top: 40px; left: 40px; transform-origin: top left; }
+  .pos-tr { top: 40px; right: 40px; transform-origin: top right; }
+  .pos-bl { bottom: 40px; left: 40px; transform-origin: bottom left; }
+  .pos-br { bottom: 40px; right: 40px; transform-origin: bottom right; }
+  .pos-ml { top: 50%; left: 40px; transform-origin: left center; translate: 0 -50%; }
+  .pos-mr { top: 50%; right: 40px; transform-origin: right center; translate: 0 -50%; }
+
+  .card { width: 290px; box-sizing: border-box; background: rgba(12,10,8,.9); border: 1px solid var(--bronze);
+          box-shadow: 0 0 0 1px #000, 0 8px 24px rgba(0,0,0,.6); }
+  .head { height: 26px; display: flex; align-items: center; gap: 8px; padding: 0 10px;
+          border-bottom: 1px solid var(--bronze-hi); background: linear-gradient(180deg, #17110b, #0e0b08); }
+  .head .title { font-weight: 700; font-size: 11.5px; letter-spacing: 1.6px; }
+  .head .state { margin-left: auto; display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--dim); }
+  .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; }
+  .bars i { width: 2px; background: var(--accent); animation: eq 1s ease-in-out infinite; }
+  .bars i:nth-child(2) { animation-delay: -.3s; } .bars i:nth-child(3) { animation-delay: -.6s; }
+  .paused .bars i { animation: none; height: 3px; }
+  @keyframes eq { 0%,100% { height: 3px; } 50% { height: 10px; } }
+
+  .body { display: flex; gap: 10px; padding: 9px 10px 8px; align-items: center;
+          background: radial-gradient(ellipse at 90% 10%, rgba(217,163,90,.10), transparent 60%),
+                      linear-gradient(90deg, rgba(12,10,8,.96), rgba(28,18,10,.9)); }
+  .art { width: 52px; height: 52px; flex-shrink: 0; border: 1px solid var(--bronze-hi); background: #15110c center/cover no-repeat;
+         box-shadow: inset 0 0 0 1px #000; display: flex; align-items: center; justify-content: center; }
+  .art.has-img svg { display: none; }
+  .meta { min-width: 0; flex: 1; }
+  .song { font-weight: 700; font-size: 15px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .artist { font-size: 16px; color: #e2d6be; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            text-shadow: 0 1px 3px #000; }
+  .bar { height: 3px; margin-top: 6px; background: #2a2016; position: relative; }
+  .bar b { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #8a6431, #eed490); }
+  .times { display: flex; justify-content: space-between; margin-top: 3px; font-size: 10.5px; color: var(--dim); }
+
+  .card.swap { animation: swap .7s ease; }
+  @keyframes swap { 0% { box-shadow: 0 0 0 1px #000, 0 0 0 0 rgba(217,163,90,0); }
+    30% { box-shadow: 0 0 0 1px #000, 0 0 26px 4px rgba(217,163,90,.55); } 100% { box-shadow: 0 0 0 1px #000, 0 8px 24px rgba(0,0,0,.6); } }
+
+  .status { position: absolute; left: 12px; bottom: 10px; font-size: 11px; color: var(--muted); background: var(--panel);
+            border: 1px solid var(--line); padding: 3px 8px; }
+</style>
+</head>
+<body>
+<div id="wrap" class="wrap hidden">
+  <div id="card" class="card">
+    <div class="head"><span class="title cinzel goldtext" id="label">NOW PLAYING</span>
+      <span class="state" id="state"><span class="bars"><i></i><i></i><i></i></span><span id="stateText">live</span></span></div>
+    <div class="body">
+      <div class="art" id="art">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#d9a35a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+      </div>
+      <div class="meta">
+        <div class="song cinzel goldtext" id="song">&nbsp;</div>
+        <div class="artist lore" id="artist">&nbsp;</div>
+        <div class="bar"><b id="prog"></b></div>
+        <div class="times"><span id="pos">0:00</span><span id="dur">0:00</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== SETTINGS (add to the end of the file path) =====
+   ?source=/np.json                 where the song info comes from (Circus Entertainment Stream Gear, the default)
+   &pos=bl                          tl | tr | ml | mr | bl | br   (default bl = bottom left)
+   &scale=1                         size multiplier
+   &hidepaused=1                    0 keeps the box up while paused
+   &art=1                           0 hides cover art
+   &label=NOW PLAYING               header text
+   &demo=1                          fake songs, to preview the look
+========================================================= */
+const P = new URLSearchParams(location.search);
+const SOURCE = P.get('source') || '/np.json';
+const POS = ['tl','tr','ml','mr','bl','br'].includes(P.get('pos')) ? P.get('pos') : 'bl';
+const HIDE_PAUSED = P.get('hidepaused') !== '0';
+const SHOW_ART = P.get('art') !== '0';
+const IN_OBS = !!window.obsstudio;
+let DEMO = P.get('demo') === '1';
+
+document.documentElement.style.setProperty('--scale', parseFloat(P.get('scale')) || 1);
+const $ = id => document.getElementById(id);
+$('wrap').classList.add('pos-' + POS);
+if (P.get('label')) $('label').textContent = P.get('label');
+if (!SHOW_ART) $('art').style.display = 'none';
+
+function fmt(ms) {
+  if (!isFinite(ms) || ms < 0) ms = 0;
+  const s = Math.floor(ms / 1000);
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+
+let lastKey = '', state = { playing: false, progress: 0, duration: 0, at: Date.now() };
+
+function show(info) {
+  // info: { title, artist, cover, playing, progress(ms), duration(ms) }
+  const key = (info.title || '') + '|' + (info.artist || '');
+  if (key !== lastKey && info.title) {
+    lastKey = key;
+    $('song').textContent = info.title;
+    $('artist').textContent = info.artist || '';
+    const art = $('art');
+    if (info.cover) { art.style.backgroundImage = 'url("' + String(info.cover).replace(/"/g, '%22') + '")'; art.classList.add('has-img'); }
+    else { art.style.backgroundImage = ''; art.classList.remove('has-img'); }
+    const c = $('card'); c.classList.remove('swap'); void c.offsetWidth; c.classList.add('swap');
+  }
+  state = { playing: !!info.playing, progress: info.progress || 0, duration: info.duration || 0, at: Date.now() };
+  $('state').classList.toggle('paused', !state.playing);
+  $('stateText').textContent = state.playing ? 'live' : 'paused';
+  const hide = !info.title || (HIDE_PAUSED && !state.playing);
+  $('wrap').classList.toggle('hidden', hide);
+  tick();
+}
+
+function tick() {
+  let p = state.progress;
+  if (state.playing) p += Date.now() - state.at;
+  if (state.duration) p = Math.min(p, state.duration);
+  $('prog').style.width = state.duration ? (100 * p / state.duration).toFixed(2) + '%' : '0%';
+  $('pos').textContent = fmt(p);
+  $('dur').textContent = state.duration ? fmt(state.duration) : '';
+}
+setInterval(tick, 500);
+
+/* Reads the app's /np.json (also accepts a few common field names from other tools). */
+function normalize(d) {
+  if (!d || typeof d !== 'object') return null;
+  const artists = Array.isArray(d.artists) ? d.artists.join(', ') : (d.artist || d.artists || '');
+  const status = String(d.status || '').toLowerCase();
+  const playing = status ? status === 'playing' : (d.is_playing ?? d.playing ?? true);
+  return {
+    title: d.title || d.name || d.song || '',
+    artist: artists,
+    cover: d.cover_url || d.cover || d.albumArt || d.image || '',
+    playing: !!playing,
+    progress: +d.progress || +d.position || 0,
+    duration: +d.duration || +d.length || 0
+  };
+}
+
+let fails = 0, statusEl;
+function status(t) {
+  if (!statusEl) { statusEl = document.createElement('div'); statusEl.className = 'status'; document.body.appendChild(statusEl); }
+  statusEl.textContent = t;
+}
+
+async function poll() {
+  if (DEMO) return;
+  try {
+    const r = await fetch(SOURCE + (SOURCE.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
+    const info = normalize(await r.json());
+    fails = 0;
+    if (P.get('debug') === '1') status('connected to ' + SOURCE);
+    if (info) show(info);
+  } catch (e) {
+    fails++;
+    if (!IN_OBS && fails >= 2) startDemo();           // outside OBS with nothing to read: show the look
+    else if (P.get('debug') === '1') status('waiting for ' + SOURCE + '…');
+  }
+}
+
+/* ---- demo: invented songs, just to preview the look ---- */
+const FAKE = [
+  ['Lo-Fi Beats to Die in Maps To', 'The Karui Choir', 214000],
+  ['One More Map (Extended)', 'Exiles Anonymous', 188000],
+  ['Waystone Blues', 'Ruthless Vibes', 241000]
+];
+let demoTimer;
+function startDemo() {
+  if (DEMO && demoTimer) return;
+  DEMO = true; document.body.classList.add('demo');
+  status('Demo mode: in OBS it reads ' + SOURCE);
+  let i = 0;
+  const next = () => {
+    const [t, a, d] = FAKE[i++ % FAKE.length];
+    show({ title: t, artist: a, cover: '', playing: true, progress: 20000, duration: d });
+  };
+  next(); demoTimer = setInterval(next, 9000);
+}
+
+if (DEMO) startDemo(); else { poll(); setInterval(poll, 1500); }
+</script>
+</body>
+</html>

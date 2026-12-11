@@ -1,0 +1,268 @@
+"""The pages: /launcher, /bar (quick bar) and /settings.
+
+The launcher and bar are one HTML block redrawn every second from the app's state. Clicks come
+back as small events (emitEvent), so redrawing never loses a button.
+"""
+from __future__ import annotations
+
+import time
+
+from nicegui import ui
+
+from .. import __version__, obs, twitch
+from ..config import TOOLS
+from ..hotkeys import LABEL
+from .theme import CHAT, CLOSE, CSS, FIT_JS, FULL, MIN, MUSIC, REC, SKIP, TV, clock, esc, icon
+
+
+def _shell() -> ui.html:
+    ui.add_head_html(CSS + FIT_JS)
+    ui.query("body").style("background:#0c0a08")
+    return ui.html("", sanitize=False).classes("w-full")
+
+
+def _wire(ctx, which: str) -> None:
+    """Events every window page understands."""
+    ui.on("spotify", ctx.act_spotify)
+    ui.on("obs", ctx.act_obs)
+    ui.on("twitch", ctx.act_twitch)
+    ui.on("chat", ctx.act_chat)
+    ui.on("settings", lambda: ctx.windows.open_settings())
+    ui.on("min", lambda: ctx.windows.minimize(which))
+    ui.on("close", lambda: ctx.windows.close(which))
+
+
+# ---------------------------------------------------------------- launcher
+def launcher_page(ctx) -> None:
+    root = _shell()
+    _wire(ctx, "launcher")
+    ui.on("show", ctx.start_show)
+    ui.on("update", lambda: ctx.updater and ctx.updater.install())
+
+    def copy():
+        ui.clipboard.write(ctx.overlay_url())
+        ctx.toast("Now Playing overlay link copied. Paste it into an OBS Browser source.")
+        draw()
+
+    ui.on("copy", copy)
+
+    def draw():
+        root.set_content(render_launcher(ctx))
+
+    draw()
+    ui.timer(1.0, draw)
+
+
+def _tile(event, ic, name, sub, state, on, key, quiet=False) -> str:
+    return (f'<a class="tile{" quiet" if quiet else ""}" onclick="emitEvent(\'{event}\')">'
+            f'<span class="ic">{ic}</span>'
+            f'<span class="tx"><span class="n">{esc(name)}</span><span class="s lore">{esc(sub)}</span></span>'
+            f'<span class="st"><span class="state{" on" if on else ""}"><span class="dot {"on" if on else "off"}"></span>{esc(state)}</span>'
+            f'<span class="key">{key}</span></span></a>')
+
+
+def render_launcher(ctx) -> str:
+    s, np = ctx.settings, ctx.np
+    ch = s["twitch_channel"]
+    obs_on = ctx.obs_running()
+    keys = LABEL if s["hotkeys"] else {k: "" for k in LABEL}
+
+    # Spotify
+    if not np.available:
+        sp_sub, sp_state, sp_on = "Needs Windows 10 or newer", "Unavailable", False
+    elif not np.tracking:
+        sp_sub, sp_state, sp_on = "Off · click to start", "Off", False
+    else:
+        line = np.song_line()
+        snap = np.snapshot()
+        sp_sub = (("Paused · " if snap["status"] == "paused" else "") + line) if line else "Waiting for a song"
+        sp_state, sp_on = "Tracking", True
+    # OBS
+    if obs_on:
+        ob_sub, ob_state = "OBS Studio is open", "Running"
+    elif obs.find_obs(s):
+        ob_sub, ob_state = "Opens OBS Studio", "Closed"
+    else:
+        ob_sub, ob_state = "Set its location in Settings", "Not found"
+    # Twitch
+    if ch:
+        tw_sub = (f"Stream Manager · {ch}" if s["twitch_target"] == "manager" else f"twitch.tv/{ch}") 
+        tw_state = "Ready"
+        chat_sub, chat_state = "Pop-out chat window", "Open" if ctx.windows.chat_open else "Closed"
+    else:
+        tw_sub, tw_state = "Set your channel in Settings", "No channel"
+        chat_sub, chat_state = "Set your channel in Settings", "No channel"
+
+    tiles = "".join([
+        _tile("spotify", icon(MUSIC), "Spotify", sp_sub, sp_state, sp_on, keys["spotify"]),
+        _tile("obs", icon(REC), "OBS", ob_sub, ob_state, obs_on, keys["obs"]),
+        _tile("twitch", icon(TV), "Twitch", tw_sub, tw_state, bool(ch), keys["twitch"]),
+        _tile("chat", icon(CHAT), "Twitch Chat", chat_sub, chat_state, ctx.windows.chat_open, keys["chat"], quiet=True),
+    ])
+    show_set = " + ".join(TOOLS[t] for t in s["start_set"] if t in TOOLS) or "pick tools in Settings"
+
+    u = ctx.updater
+    upd = ""
+    if u and u.status == "available":
+        upd = f'<a class="lbtn on" onclick="emitEvent(\'update\')" title="Version {esc(u.latest)} is out. Click to update and restart.">Update</a>'
+    elif u and u.status == "downloading":
+        upd = '<span class="lbtn on">Updating…</span>'
+    elif u and u.status == "error":
+        upd = f'<a class="lbtn" onclick="emitEvent(\'update\')" title="{esc(u.error)}">Update failed</a>'
+
+    lights = (f'<span class="light"><span class="dot {"on" if sp_on else "off"}"></span>Spotify</span>'
+              f'<span class="light"><span class="dot {"on" if obs_on else "off"}"></span>OBS</span>'
+              f'<span class="light"><span class="dot {"on" if ch else "off"}"></span>Twitch{"" if ch else " (no channel)"}</span>')
+    toast = f'<div class="toast">{esc(ctx.toast_text())}</div>' if ctx.toast_text() else ""
+    return (
+        '<div class="lnfit"><div class="ln"><div class="tent"></div><div class="shade"></div>'
+        '<div class="wbar"><span class="dot amber"></span><span class="name">Circus Entertainment Stream Gear</span>'
+        '<span class="grab pywebview-drag-region"></span>'
+        f'<a class="wbtn" title="Minimize" onclick="emitEvent(\'min\')">{MIN}</a>'
+        f'<a class="wbtn x" title="Close" onclick="emitEvent(\'close\')">{CLOSE}</a></div>'
+        '<div class="head pywebview-drag-region"><div class="title gold">Circus Entertainment</div><div class="gear">STREAM GEAR</div>'
+        '<div class="rule"></div><div class="tag lore">Step right up. The show is about to start.</div></div>'
+        f'<div class="tiles">{tiles}</div>'
+        '<div class="go"><a class="show" onclick="emitEvent(\'show\')"><span class="rec"></span><span class="t">Start the show</span>'
+        f'<span class="s lore">{esc(show_set)}</span></a>'
+        '<a class="tool" onclick="emitEvent(\'copy\')" title="Copies the Now Playing overlay link for an OBS Browser source">Copy OBS link</a></div>'
+        f'{toast}<div class="lfoot">{lights}<span style="flex:1"></span><span class="ver">v{__version__}</span>{upd}'
+        '<a class="lbtn" onclick="emitEvent(\'settings\')">Settings</a></div></div></div>')
+
+
+# ---------------------------------------------------------------- quick bar
+def bar_page(ctx) -> None:
+    root = _shell()
+    _wire(ctx, "bar")
+    ui.on("skip", lambda: ctx.np.skip())
+    ui.on("launcher", lambda: ctx.windows.show_launcher())
+    ui.on("pin", lambda: ctx.windows.set_bar_on_top(not ctx.settings["bar_on_top"]))
+
+    def draw():
+        root.set_content(render_bar(ctx))
+
+    draw()
+    ui.timer(1.0, draw)
+
+
+def render_bar(ctx) -> str:
+    s, np = ctx.settings, ctx.np
+    line = np.song_line() if np.tracking else ""
+    song = (f'<a class="song" onclick="emitEvent(\'spotify\')" title="Spotify tracker on. Click to turn it off.">{icon(MUSIC, 13)}<span>{esc(line)}</span></a>'
+            if line else
+            f'<a class="song idle" onclick="emitEvent(\'spotify\')">{icon(MUSIC, 13, "#a89a80")}<span>'
+            f'{"Waiting for Spotify" if np.tracking else "Spotify tracker off · click to start"}</span></a>')
+    air = (f'<span class="air"><span class="dot red"></span>Show {clock(time.time() - ctx.show_started)}</span>'
+           if ctx.show_started else "")
+    toast = ctx.toast_text()
+    if toast:
+        air = f'<span class="air" style="color:#eed490">{esc(toast)}</span>'
+    return (
+        '<div class="qb"><div class="top"><span class="brand gold">Circus Entertainment</span>' + air +
+        '<span class="grab pywebview-drag-region"></span>'
+        f'<span class="pin{" on" if s["bar_on_top"] else ""}" onclick="emitEvent(\'pin\')" title="Keep this bar above other windows">Keep on top</span>'
+        f'<a class="mini" title="Open the launcher" onclick="emitEvent(\'launcher\')">{FULL}</a>'
+        f'<a class="mini" title="Minimize" onclick="emitEvent(\'min\')">{MIN}</a>'
+        f'<a class="mini" title="Close" onclick="emitEvent(\'close\')">{CLOSE}</a></div>'
+        f'<div class="row">{song}'
+        f'<a class="b" title="Skip song" onclick="emitEvent(\'skip\')">{icon(SKIP, 12, "#c8baa0", 1.8)}</a>'
+        f'<a class="b{" on" if ctx.obs_running() else ""}" onclick="emitEvent(\'obs\')">{icon(REC, 13, width=1.8)}OBS</a>'
+        f'<a class="b" onclick="emitEvent(\'twitch\')">{icon(TV, 13, width=1.8)}Twitch</a>'
+        f'<a class="b{" on" if ctx.windows.chat_open else ""}" title="Pop-out chat" onclick="emitEvent(\'chat\')">{icon(CHAT, 13, "#c8baa0", 1.8)}</a>'
+        '</div></div>')
+
+
+# ---------------------------------------------------------------- settings
+def settings_page(ctx) -> None:
+    ui.add_head_html(CSS)
+    ui.query("body").style("background:#0c0a08; overflow:auto")
+    s = ctx.settings
+    with ui.column().classes("set w-full gap-0"):
+        ui.html('<h1 class="gold">Settings</h1>', sanitize=False)
+        ui.html('<div class="sub">Saved on this PC only. Nothing here is shared or uploaded.</div>', sanitize=False)
+
+        # Twitch
+        with ui.column().classes("sec w-full gap-1"):
+            ui.html('<div class="st">Twitch</div>', sanitize=False)
+            status = ui.html("", sanitize=False)
+
+            def show_status():
+                ch = s["twitch_channel"]
+                status.set_content(f'<div class="hint ok">Opens twitch.tv/{esc(ch)}</div>' if ch
+                                   else '<div class="hint bad">No channel yet: the Twitch buttons will ask for one.</div>')
+
+            def set_channel(e):
+                ch = twitch.clean_channel(e.value)
+                if ch or not e.value.strip():
+                    s["twitch_channel"] = ch
+                show_status()
+
+            ui.input("Your channel", value=s["twitch_channel"], placeholder="name or twitch.tv link",
+                     on_change=set_channel).props("outlined dense dark color=amber").classes("w-full")
+            show_status()
+            ui.radio({"channel": "Twitch button opens my channel page", "manager": "Twitch button opens Stream Manager"},
+                     value=s["twitch_target"], on_change=lambda e: s.__setitem__("twitch_target", e.value)).props("dark dense color=amber")
+            ui.switch("Keep the pop-out chat above other windows", value=s["chat_on_top"],
+                      on_change=lambda e: s.__setitem__("chat_on_top", e.value)).props("dark dense color=amber")
+
+        # OBS
+        with ui.column().classes("sec w-full gap-1"):
+            ui.html('<div class="st">OBS</div>', sanitize=False)
+            found = ui.html("", sanitize=False)
+
+            def show_found():
+                p = obs.find_obs(s)
+                found.set_content(f'<div class="hint ok">Using {esc(p)}</div>' if p
+                                  else '<div class="hint bad">OBS not found. Paste the path to obs64.exe (or its folder).</div>')
+
+            def set_path(e):
+                s["obs_path"] = e.value.strip().strip('"')
+                show_found()
+
+            ui.input("obs64.exe location (leave empty to find it automatically)", value=s["obs_path"],
+                     on_change=set_path).props("outlined dense dark color=amber").classes("w-full")
+            show_found()
+
+        # Spotify
+        with ui.column().classes("sec w-full gap-1"):
+            ui.html('<div class="st">Spotify tracker</div>', sanitize=False)
+            ui.switch("Track what's playing", value=s["spotify_tracking"],
+                      on_change=lambda e: ctx.np.set_tracking(e.value)).props("dark dense color=amber")
+            ui.switch("Only follow the Spotify app (off: whatever Windows says is playing)", value=bool(s["spotify_app"]),
+                      on_change=lambda e: s.__setitem__("spotify_app", "spotify" if e.value else "")).props("dark dense color=amber")
+            link = ctx.overlay_url()
+            ui.html(f'<div class="hint" style="margin-top:6px">OBS Browser source (1920×1080): <span style="color:#e8dcc0">{esc(link)}</span></div>',
+                    sanitize=False)
+
+            def copy():
+                ui.clipboard.write(link)
+                ui.notify("Copied", position="bottom", timeout=1200)
+
+            ui.button("Copy OBS link", on_click=copy).props("flat dense color=amber")
+
+        # Start the show
+        with ui.column().classes("sec w-full gap-1"):
+            ui.html('<div class="st">Start the show opens</div>', sanitize=False)
+            row = ui.row().classes("gap-4")
+            for key, name in (("spotify", "Spotify tracker"), ("obs", "OBS"), ("twitch", "Twitch"), ("chat", "Twitch Chat")):
+                def toggle(e, key=key):
+                    cur = [t for t in s["start_set"] if t != key]
+                    if e.value:
+                        cur.append(key)
+                    s["start_set"] = [t for t in ("spotify", "obs", "twitch", "chat") if t in cur]
+                with row:
+                    ui.checkbox(name, value=key in s["start_set"], on_change=toggle).props("dark dense color=amber")
+
+        # App
+        with ui.column().classes("sec w-full gap-1"):
+            ui.html('<div class="st">App</div>', sanitize=False)
+            ui.switch("Hotkeys Ctrl+Alt+1–4 (Spotify, OBS, Twitch, Chat). Takes effect after a restart.", value=s["hotkeys"],
+                      on_change=lambda e: s.__setitem__("hotkeys", e.value)).props("dark dense color=amber")
+            if ctx.hotkeys and ctx.hotkeys.failed:
+                ui.html(f'<div class="hint bad">Another program already uses: {esc(", ".join(LABEL[n] for n in ctx.hotkeys.failed))}</div>',
+                        sanitize=False)
+            ui.switch("Keep the quick bar above other windows", value=s["bar_on_top"],
+                      on_change=lambda e: ctx.windows.set_bar_on_top(e.value)).props("dark dense color=amber")
+            ui.switch("Check GitHub for updates", value=s["check_updates"],
+                      on_change=lambda e: s.__setitem__("check_updates", e.value)).props("dark dense color=amber")
+            ui.button("Open settings folder", on_click=ctx.open_data_folder).props("flat dense color=amber")

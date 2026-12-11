@@ -1,0 +1,83 @@
+name: Build Windows exe
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Test
+        run: python -m pytest -q
+
+      # The version in circus/__init__.py decides releases. Bump it and push to main:
+      # a new version is built and published as a release, which installed copies update to.
+      # Pushes that keep the same version just build (no release).
+      - name: Version
+        id: ver
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ("${{ github.ref }}".StartsWith("refs/tags/v")) {
+            $v = "${{ github.ref_name }}".TrimStart("v")
+            Set-Content circus/__init__.py "`"`"`"Circus Entertainment Stream Gear.`"`"`"`n__version__ = `"$v`"`n"
+            $publish = "true"
+          } else {
+            $v = python -c "import circus; print(circus.__version__)"
+            gh release view "v$v" --repo "${{ github.repository }}" *> $null
+            $exists = ($LASTEXITCODE -eq 0)
+            $global:LASTEXITCODE = 0
+            $publish = if ("${{ github.event_name }}" -eq "release" -or ("${{ github.ref }}" -eq "refs/heads/main" -and -not $exists)) { "true" } else { "false" }
+          }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "publish=$publish" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $v, publish: $publish"
+
+      - name: Build exe
+        shell: pwsh
+        run: |
+          $ng = python -c "import nicegui,os;print(os.path.dirname(nicegui.__file__))"
+          python -m PyInstaller --noconfirm --name CircusStreamGear --onefile --windowed --icon circus/assets/icon.ico --exclude-module pkg_resources --add-data "${ng};nicegui" --add-data "circus/assets;circus/assets" --collect-all winrt app.py
+
+      - name: Check the Windows-only imports
+        shell: pwsh
+        run: python -c "import circus.main, circus.nowplaying; from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager; print('imports ok')"
+
+      - name: Upload exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: CircusStreamGear-windows
+          path: dist/CircusStreamGear.exe
+
+      - name: Publish release
+        if: steps.ver.outputs.publish == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: Circus Entertainment Stream Gear v${{ steps.ver.outputs.version }}
+          fail_on_unmatched_files: true
+          body: |
+            Download **CircusStreamGear.exe** below and run it. Installed copies update themselves.
+            Your channel and settings stay on your PC. Spotify, OBS and Twitch are trademarks of their owners; this app isn't affiliated with them.
+          files: dist/CircusStreamGear.exe
