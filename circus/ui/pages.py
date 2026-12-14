@@ -128,11 +128,11 @@ def render_launcher(ctx) -> str:
     toast = f'<div class="toast">{esc(ctx.toast_text())}</div>' if ctx.toast_text() else ""
     return (
         '<div class="lnfit"><div class="ln"><div class="tent"></div><div class="shade"></div>'
-        '<div class="wbar"><span class="dot amber"></span><span class="name">Circus Entertainment Stream Gear</span>'
-        '<span class="grab pywebview-drag-region"></span>'
+        '<div class="wbar wdrag"><span class="dot amber"></span><span class="name">Circus Entertainment Stream Gear</span>'
+        '<span class="grab"></span>'
         f'<a class="wbtn" title="Minimize" onclick="emitEvent(\'min\')">{MIN}</a>'
         f'<a class="wbtn x" title="Close" onclick="emitEvent(\'close\')">{CLOSE}</a></div>'
-        '<div class="head pywebview-drag-region"><div class="title gold">Circus Entertainment</div><div class="gear">STREAM GEAR</div>'
+        '<div class="head wdrag"><div class="title gold">Circus Entertainment</div><div class="gear">STREAM GEAR</div>'
         '<div class="rule"></div><div class="tag lore">Step right up. The show is about to start.</div></div>'
         f'<div class="tiles">{tiles}</div>'
         '<div class="go"><a class="show" onclick="emitEvent(\'show\')"><span class="rec"></span><span class="t">Start the show</span>'
@@ -171,8 +171,8 @@ def render_bar(ctx) -> str:
     if toast:
         air = f'<span class="air" style="color:#eed490">{esc(toast)}</span>'
     return (
-        '<div class="qb"><div class="top"><span class="brand gold">Circus Entertainment</span>' + air +
-        '<span class="grab pywebview-drag-region"></span>'
+        '<div class="qb"><div class="top wdrag"><span class="brand gold">Circus Entertainment</span>' + air +
+        '<span class="grab"></span>'
         f'<span class="pin{" on" if s["bar_on_top"] else ""}" onclick="emitEvent(\'pin\')" title="Keep this bar above other windows">Keep on top</span>'
         f'<a class="mini" title="Open the launcher" onclick="emitEvent(\'launcher\')">{FULL}</a>'
         f'<a class="mini" title="Minimize" onclick="emitEvent(\'min\')">{MIN}</a>'

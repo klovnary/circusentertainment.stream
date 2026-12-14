@@ -3,6 +3,7 @@ Twitch chat. The launcher and quick bar are frameless and draw their own bronze 
 If pywebview can't start, everything opens in your browser instead."""
 from __future__ import annotations
 
+import sys
 import threading
 import webbrowser
 from pathlib import Path
@@ -11,6 +12,46 @@ from . import twitch
 
 ICON = Path(__file__).parent / "assets" / "icon.ico"
 BG = "#0c0a08"
+
+
+class _DragApi:
+    """Given to the frameless windows as their js_api. The page calls start_drag() on mouse-down in the
+    title bar, and Windows itself moves the window (the same as a normal title bar): smooth, and the
+    cursor stays on the spot you grabbed. (pywebview's own drag moves the window from JavaScript mouse
+    events, which lags and drifts, worst with display scaling.)"""
+
+    def __init__(self):
+        self._w = None          # underscore: pywebview doesn't expose it to the page
+
+    def start_drag(self) -> bool:
+        try:
+            return native_drag(self._w)
+        except Exception as e:      # the page then falls back to moving the window itself
+            print("native drag unavailable:", e)
+            return False
+
+    def move(self, x, y) -> None:
+        """Fallback drag: move to a screen position."""
+        if self._w:
+            self._w.move(int(x), int(y))
+
+
+def native_drag(w) -> bool:
+    if sys.platform != "win32" or w is None or getattr(w, "native", None) is None:
+        return False
+    import ctypes
+    from System import Action      # pythonnet, which pywebview's Windows backend runs on
+    form = w.native
+    user32 = ctypes.windll.user32
+    user32.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
+    WM_NCLBUTTONDOWN, HTCAPTION = 0x00A1, 2
+
+    def go():
+        user32.ReleaseCapture()                                   # the web view holds the mouse: let go
+        user32.SendMessageW(ctypes.c_void_p(int(form.Handle.ToInt64())), WM_NCLBUTTONDOWN, HTCAPTION, 0)
+
+    form.BeginInvoke(Action(go))       # must run on the window's own thread
+    return True
 
 
 class Windows:
@@ -61,18 +102,22 @@ class Windows:
     # ------------------------------------------------------------ launcher / bar
     def _make_launcher(self):
         g = self.ctx.settings["launcher"]
+        api = _DragApi()
         self.launcher = self.webview.create_window(
             "Circus Entertainment Stream Gear", self.base + "/launcher", width=640, height=440, x=g["x"], y=g["y"],
-            resizable=False, frameless=True, easy_drag=False, background_color=BG, text_select=False)
+            resizable=False, frameless=True, easy_drag=False, background_color=BG, text_select=False, js_api=api)
+        api._w = self.launcher
         self._remember(self.launcher, "launcher")
         self.launcher.events.closed += lambda: setattr(self, "launcher", None)
 
     def _make_bar(self):
         g = self.ctx.settings["bar"]
+        api = _DragApi()
         self.bar = self.webview.create_window(
             "Stream Gear · Quick bar", self.base + "/bar", width=540, height=72, x=g["x"], y=g["y"],
             resizable=False, frameless=True, easy_drag=False, on_top=self.ctx.settings["bar_on_top"],
-            background_color=BG, text_select=False, focus=False)
+            background_color=BG, text_select=False, focus=False, js_api=api)
+        api._w = self.bar
         self._remember(self.bar, "bar")
         self.bar.events.closed += lambda: setattr(self, "bar", None)
 

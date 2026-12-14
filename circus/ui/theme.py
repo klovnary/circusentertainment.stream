@@ -127,6 +127,21 @@ FIT_JS = """<script>
     document.documentElement.style.setProperty('--z', Math.max(0.6, z).toFixed(4));
   }
   window.addEventListener('resize', fit); window.addEventListener('load', fit); fit();
+  /* Title-bar drag: hand it to Windows (smooth, no drift). Buttons inside the bar still click. */
+  document.addEventListener('mousedown', function (e) {
+    if (e.button !== 0 || !e.target.closest('.wdrag') || e.target.closest('a, button, .pin')) return;
+    var api = window.pywebview && window.pywebview.api;
+    if (!api || !api.start_drag) return;
+    e.preventDefault();
+    var offX = e.clientX, offY = e.clientY;
+    api.start_drag().then(function (ok) {
+      if (ok) return;
+      /* Fallback if Windows' drag isn't available: follow the mouse ourselves. */
+      function mv(ev) { api.move(ev.screenX - offX, ev.screenY - offY); }
+      function up() { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); }
+      window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
+    });
+  });
 })();
 </script>"""
 
