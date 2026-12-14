@@ -39,18 +39,29 @@ def launcher_page(ctx) -> None:
     ui.on("show", ctx.start_show)
     ui.on("update", lambda: ctx.updater and ctx.updater.install())
 
-    def copy():
-        ui.clipboard.write(ctx.overlay_url())
-        ctx.toast("Now Playing overlay link copied. Paste it into an OBS Browser source.")
+    def copied():
+        ctx.toast("Link copied. Or drag the button onto OBS to add it.")
         draw()
 
-    ui.on("copy", copy)
+    ui.on("copied", copied)
 
     def draw():
         root.set_content(render_launcher(ctx))
 
     draw()
     ui.timer(1.0, draw)
+
+
+def obs_link(url: str, w: int, h: int, layer: str, label: str, cls: str) -> str:
+    """A link you can drag onto OBS: OBS (v25+) makes the Browser Source itself, named and sized from
+    layer-name / layer-width / layer-height in the link. Clicking copies the plain link instead."""
+    from urllib.parse import quote
+    sep = "&" if "?" in url else "?"
+    drop = f"{url}{sep}layer-name={quote(layer)}&layer-width={w}&layer-height={h}"
+    copy = (f"navigator.clipboard.writeText('{url}').then(function(){{emitEvent('copied');}});return false;")
+    drag = "event.dataTransfer.setData('text/uri-list',this.href);event.dataTransfer.setData('text/plain',this.href);"
+    return (f'<a class="{cls} drag" href="{esc(drop)}" draggable="true" ondragstart="{drag}" onclick="{copy}" '
+            f'title="Drag onto OBS to add it as a Browser Source, or click to copy the link">{esc(label)}</a>')
 
 
 def _tile(event, ic, name, sub, state, on, key, quiet=False) -> str:
@@ -126,7 +137,7 @@ def render_launcher(ctx) -> str:
         f'<div class="tiles">{tiles}</div>'
         '<div class="go"><a class="show" onclick="emitEvent(\'show\')"><span class="rec"></span><span class="t">Start the show</span>'
         f'<span class="s lore">{esc(show_set)}</span></a>'
-        '<a class="tool" onclick="emitEvent(\'copy\')" title="Copies the Now Playing overlay link for an OBS Browser source">Copy OBS link</a></div>'
+        + obs_link(ctx.overlay_url("strip"), 880, 110, "Now Playing - strip", "Now Playing → OBS", "tool") + '</div>'
         f'{toast}<div class="lfoot">{lights}<span style="flex:1"></span><span class="ver">v{__version__}</span>{upd}'
         '<a class="lbtn" onclick="emitEvent(\'settings\')">Settings</a></div></div></div>')
 
@@ -230,24 +241,24 @@ def settings_page(ctx) -> None:
             ui.html('<div class="st">Spotify · Now Playing</div>', sanitize=False)
             ui.switch("Track what's playing", value=s["spotify_tracking"],
                       on_change=lambda e: ctx.np.set_tracking(e.value)).props("dark dense color=amber")
-            ui.radio({"auto": "Auto: long strip when the window is wide, box when it isn't", "box": "Always the box", "long": "Always the long strip"},
-                     value=s["np_layout"], on_change=lambda e: ctx.windows.set_np_layout(e.value)).props("dark dense color=amber")
-            ui.switch("Keep the Now Playing window above other windows", value=s["np_on_top"],
-                      on_change=lambda e: ctx.windows.set_np_on_top(e.value)).props("dark dense color=amber")
-            ui.html('<div class="hint">Show it on stream: OBS → add a <b>Window Capture</b> source → pick '
-                    '"[CircusStreamGear.exe]: Now Playing - Stream Gear". Keep the window open (not minimized), it can sit behind the game.</div>',
-                    sanitize=False)
             ui.switch("Only follow the Spotify app (off: whatever Windows says is playing)", value=bool(s["spotify_app"]),
                       on_change=lambda e: s.__setitem__("spotify_app", "spotify" if e.value else "")).props("dark dense color=amber")
-            link = ctx.overlay_url()
-            ui.html(f'<div class="hint" style="margin-top:6px">Or use a Browser source instead (1920×1080, see-through): <span style="color:#e8dcc0">{esc(link)}</span></div>',
+            ui.html('<div class="hint" style="margin-top:8px"><b style="color:#e8dcc0">On stream (best):</b> drag one onto the OBS preview and OBS adds it as a '
+                    'see-through Browser Source, the same style as Aspirant\'s Record\'s overlay. Click instead to copy the link.</div>'
+                    '<div class="olinks">'
+                    + obs_link(ctx.overlay_url("card"), 440, 150, "Now Playing - card", "Card", "olink")
+                    + obs_link(ctx.overlay_url("strip"), 880, 110, "Now Playing - strip", "Wide strip", "olink")
+                    + '</div><div class="hint">Add <span style="color:#e8dcc0">&amp;bg=none</span> for no backing plate, '
+                    '<span style="color:#e8dcc0">&amp;hidepaused=1</span> to hide while paused.</div>', sanitize=False)
+            ui.on("copied", lambda: ui.notify("Link copied", position="bottom", timeout=1200))
+            ui.html('<div class="hint" style="margin-top:8px"><b style="color:#e8dcc0">Or the Now Playing window</b> (Spotify tile) with OBS '
+                    '<b>Window Capture</b>: pick "[CircusStreamGear.exe]: Now Playing - Stream Gear". Keep it open, not minimized.</div>',
                     sanitize=False)
-
-            def copy():
-                ui.clipboard.write(link)
-                ui.notify("Copied", position="bottom", timeout=1200)
-
-            ui.button("Copy OBS link", on_click=copy).props("flat dense color=amber")
+            layout = {"box": "card", "long": "strip"}.get(s["np_layout"], s["np_layout"])
+            ui.radio({"auto": "Window: strip when wide, card when not", "card": "Window: always the card", "strip": "Window: always the strip"},
+                     value=layout, on_change=lambda e: ctx.windows.set_np_layout(e.value)).props("dark dense color=amber")
+            ui.switch("Keep the Now Playing window above other windows", value=s["np_on_top"],
+                      on_change=lambda e: ctx.windows.set_np_on_top(e.value)).props("dark dense color=amber")
 
         # Start the show
         with ui.column().classes("sec w-full gap-1"):

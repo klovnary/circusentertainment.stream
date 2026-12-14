@@ -21,12 +21,13 @@ Windows may say "Windows protected your PC" because the app isn't signed yet. Cl
 
 ## Now Playing in OBS
 
-**Window Capture (simplest):**
-1. Click the **Spotify** tile (or Ctrl+Alt+1). The Now Playing window opens. Drag it wide and it becomes a long strip; keep it squarer and it's a box (or pick one in Settings).
-2. In OBS add a **Window Capture** source and pick `[CircusStreamGear.exe]: Now Playing - Stream Gear`.
-3. Keep the window open, not minimized. It can sit behind the game.
+**Browser Source (best):** in Settings, under Spotify, drag **Card** or **Wide strip** onto the OBS preview. OBS adds it as a see-through Browser Source, already named and sized (the launcher's **Now Playing → OBS** button does the same for the strip). Click instead to copy the link.
 
-**Browser source (see-through, optional):** click **Copy OBS link** and add an OBS **Browser** source with that address, 1920×1080. Options go on the end of the link: `?pos=br` (tl, tr, ml, mr, bl, br), `&layout=long`, `&scale=0.9`, `&hidepaused=0`, `&art=0`.
+It has the same look as Aspirant's Record's stream overlay: a dark blurred backing plate, outlined text that reads over bright scenes, and long titles shrink (or wrap on the card) instead of being cut off. Options on the end of the link: `&bg=none` (no plate) or `&bg=solid`, `&hidepaused=1`, `&art=0`, `&toast=1` (pop-up when the song changes). It fades out when nothing is playing or the app is closed.
+
+**Or Window Capture:** click the **Spotify** tile (or Ctrl+Alt+1) to open the Now Playing window, then add an OBS **Window Capture** source for `[CircusStreamGear.exe]: Now Playing - Stream Gear`. Keep it open, not minimized. Drag it wide for the strip, squarer for the card.
+
+Only pages on this PC can talk to the app: other websites are refused.
 
 Keeping music out of your VODs: turn on OBS's **Twitch VOD Track** (Settings → Output), capture Spotify as its own Application Audio source, and untick the VOD track for it in Advanced Audio Properties.
 

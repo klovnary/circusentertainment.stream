@@ -54,8 +54,9 @@ class Context:
             self._obs = (now, obs.running())
         return self._obs[1]
 
-    def overlay_url(self) -> str:
-        return f"http://127.0.0.1:{self.port}/overlay/now-playing"
+    def overlay_url(self, layout: str = "card") -> str:
+        base = f"http://127.0.0.1:{self.port}/overlay/now-playing"
+        return base + ("?layout=strip" if layout == "strip" else "")
 
     def open_data_folder(self) -> None:
         folder = str(data_dir())
@@ -158,7 +159,7 @@ def main() -> None:
 
     @api.get("/np.json")
     def _np():
-        return JSONResponse(ctx.np.snapshot(), headers={"Cache-Control": "no-store", "Access-Control-Allow-Origin": "*"})
+        return JSONResponse(ctx.np.snapshot(), headers={"Cache-Control": "no-store"})
 
     @api.get("/np/cover")
     def _cover():
@@ -173,7 +174,8 @@ def main() -> None:
 
     ui.run_with(api, title="Circus Entertainment Stream Gear", favicon=ASSETS / "icon.png", dark=True,
                 show_welcome_message=False, reconnect_timeout=10)
-    server = uvicorn.Server(uvicorn.Config(api, host="127.0.0.1", port=ctx.port, log_level="warning"))
+    from .guard import LocalOnly
+    server = uvicorn.Server(uvicorn.Config(LocalOnly(api, ctx.port), host="127.0.0.1", port=ctx.port, log_level="warning"))
     threading.Thread(target=server.run, daemon=True, name="ui-server").start()
     while not server.started:
         time.sleep(0.05)

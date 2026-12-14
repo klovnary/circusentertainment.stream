@@ -67,6 +67,11 @@ a { color: inherit; text-decoration: none; cursor: pointer; }
 .tool { height: 40px; box-sizing: border-box; display: flex; align-items: center; padding: 0 12px; border: 1px solid #6b4d26; background: var(--bg);
         font-family: 'Cinzel', serif; font-size: 12.5px; color: #a9a9a9; cursor: pointer; white-space: nowrap; }
 .tool:hover { color: #efe3c8; border-color: var(--bronze); }
+.drag { cursor: grab; } .drag:active { cursor: grabbing; }
+.olinks { display: flex; gap: 8px; margin: 6px 0 4px; }
+.olink { display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border: 1px solid var(--bronze); background: linear-gradient(#2a2016, #15110c);
+         font-family: 'Cinzel', serif; font-size: 13px; color: #d9c48a; }
+.olink:hover { border-color: var(--live); color: #efe3c8; }
 .lfoot { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; background: var(--panel); border-top: 1px solid var(--bronze);
          box-shadow: inset 0 1px 0 #2e2416; display: flex; align-items: center; gap: 12px; padding: 0 10px 0 14px; font-size: 11px; color: var(--grey); white-space: nowrap; }
 .lfoot .light { display: inline-flex; align-items: center; gap: 5px; }
