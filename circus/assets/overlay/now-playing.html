@@ -6,8 +6,9 @@
   OBS Browser Source:
     /overlay/now-playing                    card  (drawn at 440x150, scales to any size)
     /overlay/now-playing?layout=strip       wide strip (drawn at 880x110)
-  For a sharp result, give the Browser Source at least that size (double is better: 880x300 /
-  1760x220) and shrink it in OBS. A smaller source draws the text small and OBS then stretches it.
+  Sharpest: set the Browser Source's Width x Height to the size you want on screen (keeping the shape,
+  e.g. 640x80 for the strip) and don't scale it in OBS. The page lays its text out at that size, so
+  OBS shows it pixel for pixel. Scaling the source in OBS (up or down) is what makes text soft or jagged.
   Options:
     &bg=plate (default) | none | solid      backing plate behind the text
     &art=0                                  no album art

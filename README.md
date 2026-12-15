@@ -21,9 +21,9 @@ Windows may say "Windows protected your PC" because the app isn't signed yet. Cl
 
 ## Now Playing in OBS
 
-**Browser Source (best):** in Settings, under Spotify, drag **Card** or **Wide strip** onto the OBS preview. OBS adds it as a see-through Browser Source, already named and sized at double resolution (the launcher's **Now Playing → OBS** button does the same for the strip). Click instead to copy the link.
+**Browser Source (best):** in Settings, under Spotify, drag **Card** or **Wide strip** onto the OBS preview. OBS adds it as a see-through Browser Source, already named and sized (the launcher's **Now Playing → OBS** button does the same for the strip). Click instead to copy the link.
 
-**Keep it sharp:** shrink the source in OBS rather than making its own size smaller. If you add it by hand, set the Browser Source's Width × Height to **1760 × 220** (strip) or **880 × 300** (card), then resize it on the preview with the red handles. A smaller Browser Source size draws the text small and OBS stretches it, which looks pixelated.
+**Keep it sharp:** don't resize the source with the red handles. Set the size you want on screen in the source's **Properties** (Width × Height, keeping the shape: strip about 8:1, e.g. 640 × 80; card about 3:1, e.g. 330 × 112), then right-click → Transform → **Reset Transform**. The overlay draws its text at exactly that size, so OBS shows it pixel for pixel. Scaling it in OBS, up or down, is what makes text soft or jagged.
 
 It has the same look as Aspirant's Record's stream overlay: a dark blurred backing plate, outlined text that reads over bright scenes, and long titles shrink (or wrap on the card) instead of being cut off. Options on the end of the link: `&bg=none` (no plate) or `&bg=solid`, `&hidepaused=1`, `&art=0`, `&toast=1` (pop-up when the song changes). It fades out when nothing is playing or the app is closed.
 
