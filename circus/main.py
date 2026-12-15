@@ -17,7 +17,7 @@ from fastapi import FastAPI
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from nicegui import app as ng_app, ui
 
-from . import obs, twitch
+from . import __version__, obs, twitch
 from .config import Settings, data_dir
 from .hotkeys import Hotkeys
 from .nowplaying import NowPlaying
@@ -159,7 +159,7 @@ def main() -> None:
 
     @api.get("/np.json")
     def _np():
-        return JSONResponse(ctx.np.snapshot(), headers={"Cache-Control": "no-store"})
+        return JSONResponse({**ctx.np.snapshot(), "v": __version__}, headers={"Cache-Control": "no-store"})
 
     @api.get("/np/cover")
     def _cover():
@@ -170,7 +170,8 @@ def main() -> None:
 
     @api.get("/overlay/now-playing")
     def _overlay():
-        return HTMLResponse((ASSETS / "overlay" / "now-playing.html").read_text(encoding="utf-8"))
+        return HTMLResponse((ASSETS / "overlay" / "now-playing.html").read_text(encoding="utf-8"),
+                            headers={"Cache-Control": "no-store"})
 
     ui.run_with(api, title="Circus Entertainment Stream Gear", favicon=ASSETS / "icon.png", dark=True,
                 show_welcome_message=False, reconnect_timeout=10)
