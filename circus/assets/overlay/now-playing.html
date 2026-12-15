@@ -21,9 +21,12 @@
 @font-face { font-family: 'Cinzel'; src: url('/fonts/Cinzel.ttf') format('truetype'); font-weight: 400 900; }
 @font-face { font-family: 'Cormorant'; src: url('/fonts/CormorantGaramond-Italic.ttf') format('truetype'); font-style: italic; font-weight: 300 700; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+body { display: flex; align-items: center; justify-content: center; }
 body.win { background: #0c0a08; }
-/* Drawn on a fixed stage and scaled to the Browser Source size, so it looks the same at any size. */
-.stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(var(--s, 1)); transform-origin: 50% 50%;
+/* Laid out on a fixed stage and sized to the Browser Source with CSS zoom, not a transform: zoom lays the
+   text out again at the real size, so it's drawn sharp at any size. (A scale() transform stretches a
+   picture of the text, which OBS's browser shows blurry when the source isn't exactly 1x.) */
+.stage { position: relative; flex-shrink: 0; zoom: var(--s, 1);
          font-family: 'DejaVu Sans', 'Segoe UI', Verdana, sans-serif; color: #e8dcc0; transition: opacity .6s ease; }
 .stage.gone { opacity: 0; }
 .card { width: 440px; height: 150px; }
@@ -150,7 +153,7 @@ body.win { background: #0c0a08; }
     var size = parseFloat(getComputedStyle(el).fontSize);
     el.style.fontSize = '';
     size = parseFloat(getComputedStyle(el).fontSize);
-    while (el.scrollWidth > el.clientWidth + 1 && size > min) { size -= 1; el.style.fontSize = size + 'px'; }
+    while (el.scrollWidth > el.clientWidth && size > min) { size -= 1; el.style.fontSize = size + 'px'; }
   }
   function shrinkAll() {
     var m = document.querySelector('#in .meta');
@@ -160,10 +163,10 @@ body.win { background: #0c0a08; }
       var t = m.querySelector('.title');
       t.classList.remove('two'); m.classList.remove('wrapped');
       shrink(t, 19);
-      if (t.scrollWidth > t.clientWidth + 1) {        // still too long: wrap the title onto two lines, drop the album line
+      if (t.scrollWidth > t.clientWidth) {        // still too long: wrap the title onto two lines, drop the album line
         t.classList.add('two'); m.classList.add('wrapped');
         var size = 22; t.style.fontSize = size + 'px';
-        while (t.scrollHeight > t.clientHeight + 1 && size > 13) { size -= 1; t.style.fontSize = size + 'px'; }
+        while (t.scrollHeight > t.clientHeight && size > 13) { size -= 1; t.style.fontSize = size + 'px'; }
       }
       shrink(m.querySelector('.artist'), 13); shrink(m.querySelector('.album'), 10);
     }
