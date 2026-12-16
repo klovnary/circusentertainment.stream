@@ -1,5 +1,5 @@
 """The app's windows (pywebview): the launcher, the quick bar, the Settings window and the pop-out
-Twitch chat. The launcher and quick bar are frameless and draw their own bronze title bar.
+Twitch chat. The launcher and quick bar are frameless and draw their own title bar in the chosen theme.
 If pywebview can't start, everything opens in your browser instead."""
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ from pathlib import Path
 from . import twitch
 
 ICON = Path(__file__).parent / "assets" / "icon.ico"
-BG = "#0c0a08"
 
 
 class _DragApi:
@@ -99,13 +98,19 @@ class Windows:
         webbrowser.open(self.base + "/launcher")
         threading.Event().wait()            # keep the server alive; Ctrl+C to quit
 
+    @property
+    def bg(self) -> str:
+        """The theme's background, shown for the moment before a window's page loads."""
+        from .ui.theme import theme
+        return theme(self.ctx.settings["theme"])["bg"]
+
     # ------------------------------------------------------------ launcher / bar
     def _make_launcher(self):
         g = self.ctx.settings["launcher"]
         api = _DragApi()
         self.launcher = self.webview.create_window(
             "Circus Entertainment Stream Gear", self.base + "/launcher", width=640, height=440, x=g["x"], y=g["y"],
-            resizable=False, frameless=True, easy_drag=False, background_color=BG, text_select=False, js_api=api)
+            resizable=False, frameless=True, easy_drag=False, background_color=self.bg, text_select=False, js_api=api)
         api._w = self.launcher
         self._remember(self.launcher, "launcher")
         self.launcher.events.closed += lambda: setattr(self, "launcher", None)
@@ -116,7 +121,7 @@ class Windows:
         self.bar = self.webview.create_window(
             "Stream Gear · Quick bar", self.base + "/bar", width=540, height=72, x=g["x"], y=g["y"],
             resizable=False, frameless=True, easy_drag=False, on_top=self.ctx.settings["bar_on_top"],
-            background_color=BG, text_select=False, focus=False, js_api=api)
+            background_color=self.bg, text_select=False, focus=False, js_api=api)
         api._w = self.bar
         self._remember(self.bar, "bar")
         self.bar.events.closed += lambda: setattr(self, "bar", None)
@@ -165,7 +170,7 @@ class Windows:
             return
         self.settings_win = self.webview.create_window(
             "Settings · Stream Gear", self.base + "/settings", width=560, height=600, resizable=True,
-            min_size=(480, 420), background_color=BG)
+            min_size=(480, 420), background_color=self.bg)
         self.settings_win.events.closed += lambda: setattr(self, "settings_win", None)
 
     # ------------------------------------------------------------ Now Playing window
@@ -186,7 +191,7 @@ class Windows:
         self.np = self.webview.create_window(
             "Now Playing - Stream Gear", url, width=g["width"], height=g["height"], x=g["x"], y=g["y"],
             resizable=True, min_size=(200, 70), on_top=self.ctx.settings["np_on_top"],
-            background_color=BG, text_select=False, focus=False)
+            background_color=self.bg, text_select=False, focus=False)
         self._remember(self.np, "np_window")
         self.np.events.closed += lambda: setattr(self, "np", None)
 

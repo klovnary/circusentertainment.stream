@@ -19,13 +19,17 @@ Grab `CircusStreamGear.exe` from the [latest release](https://github.com/klovnar
 
 Windows may say "Windows protected your PC" because the app isn't signed yet. Click **More info → Run anyway**.
 
+## Look
+
+Settings → **Look** has three muted, tonal themes: **Slate** (cool blue-greys), **Sage** (soft green-greys) and **Clay** (warm taupe). Picking one recolours every window and the Now Playing overlay straight away. Text is set in [Inter](https://rsms.me/inter/) (SIL Open Font License, bundled).
+
 ## Now Playing in OBS
 
 **Browser Source (best):** in Settings, under Spotify, drag **Card** or **Wide strip** onto the OBS preview. OBS adds it as a see-through Browser Source, already named and sized (the launcher's **Now Playing → OBS** button does the same for the strip). Click instead to copy the link.
 
 **Keep it sharp:** don't resize the source with the red handles. Set the size you want on screen in the source's **Properties** (Width × Height, keeping the shape: strip about 8:1, e.g. 640 × 80; card about 3:1, e.g. 330 × 112), then right-click → Transform → **Reset Transform**. The overlay draws its text at exactly that size, so OBS shows it pixel for pixel. Scaling it in OBS, up or down, is what makes text soft or jagged.
 
-It has the same look as Aspirant's Record's stream overlay: a dark blurred backing plate, outlined text that reads over bright scenes, and long titles shrink (or wrap on the card) instead of being cut off. Options on the end of the link: `&bg=none` (no plate) or `&bg=solid`, `&hidepaused=1`, `&art=0`, `&toast=1` (pop-up when the song changes). It fades out when nothing is playing or the app is closed.
+It follows the theme you pick in Settings → Look (Slate, Sage or Clay), changing live in OBS: a dark blurred backing plate, outlined text that reads over bright scenes, and long titles shrink (or wrap on the card) instead of being cut off. Options on the end of the link: `&bg=none` (no plate) or `&bg=solid`, `&hidepaused=1`, `&art=0`, `&toast=1` (pop-up when the song changes). It fades out when nothing is playing or the app is closed.
 
 **Or Window Capture:** click the **Spotify** tile (or Ctrl+Alt+1) to open the Now Playing window, then add an OBS **Window Capture** source for `[CircusStreamGear.exe]: Now Playing - Stream Gear`. Keep it open, not minimized. Drag it wide for the strip, squarer for the card.
 

@@ -35,6 +35,7 @@ DEFAULTS = {
     "bar_on_top": True,
     "chat_on_top": False,
     "np_on_top": False,              # the Now Playing window
+    "theme": "slate",                # slate | sage | clay  (Settings → Look)
     "np_layout": "auto",             # auto (strip when the window is wide) | card | strip
     "port": 17608,                    # fixed, so OBS browser-source links keep working
     "check_updates": True,

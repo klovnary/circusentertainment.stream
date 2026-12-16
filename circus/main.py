@@ -22,6 +22,7 @@ from .config import Settings, data_dir
 from .hotkeys import Hotkeys
 from .nowplaying import NowPlaying
 from .ui.pages import bar_page, launcher_page, settings_page
+from .ui.theme import DEFAULT_THEME, KEYS, THEMES, theme
 from .updater import Updater
 from .windows import Windows
 
@@ -53,6 +54,12 @@ class Context:
         if now - self._obs[0] > 3:
             self._obs = (now, obs.running())
         return self._obs[1]
+
+    def set_theme(self, name: str) -> None:
+        """Settings → Look. The launcher and quick bar pick it up on their next redraw (within a second),
+        the Now Playing window and OBS overlays on their next poll."""
+        if name in THEMES:
+            self.settings["theme"] = name
 
     def overlay_url(self, layout: str = "card") -> str:
         base = f"http://127.0.0.1:{self.port}/overlay/now-playing"
@@ -159,7 +166,10 @@ def main() -> None:
 
     @api.get("/np.json")
     def _np():
-        return JSONResponse({**ctx.np.snapshot(), "v": __version__}, headers={"Cache-Control": "no-store"})
+        t = theme(ctx.settings["theme"])
+        look = {k: t[k] for k in KEYS}
+        look["name"] = ctx.settings["theme"] if ctx.settings["theme"] in THEMES else DEFAULT_THEME
+        return JSONResponse({**ctx.np.snapshot(), "v": __version__, "theme": look}, headers={"Cache-Control": "no-store"})
 
     @api.get("/np/cover")
     def _cover():

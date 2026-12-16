@@ -49,3 +49,14 @@ def test_urls():
 
 def test_version_compare():
     assert version_tuple("v0.1.10") > version_tuple("0.1.9")
+
+
+def test_themes_complete_and_default():
+    from circus.config import DEFAULTS
+    from circus.ui.theme import KEYS, THEMES, theme, theme_style
+    assert DEFAULTS["theme"] in THEMES
+    for name, t in THEMES.items():
+        for k in KEYS:
+            assert t[k].startswith("#") and len(t[k]) == 7, (name, k)
+    assert theme("nonsense") == THEMES["slate"]          # an old or broken setting falls back
+    assert "--accent:#94aa95" in theme_style("sage")
