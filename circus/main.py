@@ -38,6 +38,7 @@ class Context:
         self.hotkeys: Hotkeys | None = None
         self.port = self.settings["port"]
         self.show_started = 0.0
+        self.port_note = ""                 # set when the usual OBS port was taken
         self._toast = ("", 0.0)
         self._obs = (0.0, False)
 
@@ -138,10 +139,49 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+def close_other_copies() -> int:
+    """Only one Stream Gear at a time. An older copy left running (say, from before an update) would keep
+    the OBS port, so OBS would talk to it instead of this one and show nothing. Opening the app again
+    closes the other copy and takes over. Returns how many were closed."""
+    if not (getattr(sys, "frozen", False) and sys.platform == "win32"):
+        return 0
+    import psutil
+    me = psutil.Process()
+    mine = {me.pid} | {c.pid for c in me.children(recursive=True)}
+    p = me
+    while p is not None:                     # the one-file exe runs as a small launcher process plus the app
+        mine.add(p.pid)
+        try:
+            p = p.parent() if p.name().lower() == me.name().lower() else None
+        except psutil.Error:
+            p = None
+    others = []
+    for proc in psutil.process_iter(["name", "pid"]):
+        try:
+            if proc.info["pid"] not in mine and (proc.info["name"] or "").lower() == me.name().lower():
+                others.append(proc)
+        except psutil.Error:
+            pass
+    for proc in others:
+        try:
+            proc.terminate()
+        except psutil.Error:
+            pass
+    psutil.wait_procs(others, timeout=5)
+    return len(others)
+
+
 def main() -> None:
     ctx = Context()
+    closed = close_other_copies()
+    for _ in range(20 if closed else 0):     # give Windows a moment to free the port
+        if port_free(ctx.port):
+            break
+        time.sleep(0.25)
     if not port_free(ctx.port):
         ctx.port = free_port()          # another program has it: the OBS link changes until it's free again
+        ctx.port_note = (f"Port {ctx.settings['port']} is busy (another program has it), so OBS links use {ctx.port} "
+                         f"for now. Overlays already in OBS won't update until Stream Gear gets {ctx.settings['port']} back.")
     ctx.np.start()
 
     if ctx.settings["check_updates"]:

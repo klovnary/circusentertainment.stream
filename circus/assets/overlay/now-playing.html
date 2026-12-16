@@ -267,7 +267,7 @@ body.win { background: var(--bg); }
         // OBS keeps this page open across app updates: reload when the app's version changes.
         if (pageVersion === null) pageVersion = d.v || '';
         else if (d.v && d.v !== pageVersion) { location.reload(); return; }
-        if (d.theme) applyTheme(d.theme);
+        try { if (d.theme) applyTheme(d.theme); } catch (e) {}     // a colour problem never stops the song showing
         failures = 0; stage.style.opacity = ''; onData(normalize(d));
       })
       .catch(function () {

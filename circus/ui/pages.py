@@ -125,6 +125,9 @@ def render_launcher(ctx) -> str:
               f'<span class="light"><span class="dot {"on" if obs_on else "off"}"></span>OBS</span>'
               f'<span class="light"><span class="dot {"on" if ch else "off"}"></span>Twitch{"" if ch else " (no channel)"}</span>')
     toast = f'<div class="toast">{esc(ctx.toast_text())}</div>' if ctx.toast_text() else ""
+    if ctx.port_note:
+        lights += (f'<span class="light" style="color:var(--bad)" title="{esc(ctx.port_note)}">'
+                   f'<span class="dot red"></span>OBS link on port {ctx.port}</span>')
     return (
         theme_style(s["theme"]) +
         '<div class="lnfit"><div class="ln">'
