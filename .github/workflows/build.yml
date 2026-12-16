@@ -57,7 +57,7 @@ jobs:
         shell: pwsh
         run: |
           $ng = python -c "import nicegui,os;print(os.path.dirname(nicegui.__file__))"
-          python -m PyInstaller --noconfirm --name CircusStreamGear --onefile --windowed --icon circus/assets/icon.ico --exclude-module pkg_resources --add-data "${ng};nicegui" --add-data "circus/assets;circus/assets" --collect-all winrt app.py
+          python -m PyInstaller --noconfirm --name CircusStreamGear --onefile --windowed --icon circus/assets/icon.ico --exclude-module pkg_resources --add-data "${ng};nicegui" --add-data "circus/assets;circus/assets" --collect-all winrt --hidden-import pystray._win32 app.py
 
       - name: Check the Windows-only imports
         shell: pwsh

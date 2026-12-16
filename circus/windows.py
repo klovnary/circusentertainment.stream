@@ -57,6 +57,8 @@ class Windows:
     def __init__(self, ctx, base_url: str):
         self.ctx, self.base = ctx, base_url
         self.launcher = self.bar = self.settings_win = self.chat = self.np = None
+        self.quitting = False
+        self.launcher_hidden = False
         try:
             import webview
             self.webview = webview
@@ -90,6 +92,11 @@ class Windows:
         if self.webview:
             try:
                 self._make_launcher()
+                if self.ctx.settings["tray"] and "--no-tray" not in sys.argv:
+                    from .tray import Tray
+                    self.ctx.tray = Tray(self.ctx)
+                    if not self.ctx.tray.start():
+                        self.ctx.tray = None
                 self.webview.start(private_mode=False, icon=str(ICON))
                 return
             except Exception as exc:        # e.g. the WebView2 runtime is missing
@@ -113,7 +120,31 @@ class Windows:
             resizable=False, frameless=True, easy_drag=False, background_color=self.bg, text_select=False, js_api=api)
         api._w = self.launcher
         self._remember(self.launcher, "launcher")
+        self.launcher.events.closing += self._closing_launcher
         self.launcher.events.closed += lambda: setattr(self, "launcher", None)
+
+    def _closing_launcher(self):
+        """Alt+F4 / taskbar close: with the tray, hide instead of quitting (False cancels the close)."""
+        if self.quitting or not self.ctx.tray:
+            return True
+        self._hide_launcher()
+        return False
+
+    def _hide_launcher(self):
+        if self.launcher:
+            self.launcher_hidden = True
+            _safe(self.launcher.hide)
+            self.ctx.tray.tell_once()
+
+    def quit(self) -> None:
+        """Tray → Quit: close every window, which ends the app."""
+        self.quitting = True
+        for name in ("bar", "np", "chat", "settings_win", "launcher"):
+            w = getattr(self, name, None)
+            if w:
+                _safe(w.destroy)
+        import os
+        threading.Timer(1.5, lambda: os._exit(0)).start()
 
     def _make_bar(self):
         g = self.ctx.settings["bar"]
@@ -124,6 +155,7 @@ class Windows:
             background_color=self.bg, text_select=False, focus=False, js_api=api)
         api._w = self.bar
         self._remember(self.bar, "bar")
+        self.bar.events.shown += lambda: _no_taskbar(self.bar)
         self.bar.events.closed += lambda: setattr(self, "bar", None)
 
     def show_bar(self) -> None:
@@ -133,14 +165,23 @@ class Windows:
             return
         if not self.bar:
             self._make_bar()
-        w, self.launcher = self.launcher, None
-        self._destroy(w)
+        if self.ctx.tray:                   # the launcher waits hidden, so closing the bar leaves the tray icon
+            if self.launcher:
+                self.launcher_hidden = True
+                _safe(self.launcher.hide)
+        else:
+            w, self.launcher = self.launcher, None
+            self._destroy(w)
 
     def show_launcher(self) -> None:
         if not self.webview:
             webbrowser.open(self.base + "/launcher")
             return
-        if not self.launcher:
+        if self.launcher:
+            self.launcher_hidden = False
+            _safe(self.launcher.show)
+            _safe(self.launcher.restore)
+        else:
             self._make_launcher()
         w, self.bar = self.bar, None
         self._destroy(w)
@@ -151,6 +192,9 @@ class Windows:
             _safe(w.minimize)
 
     def close(self, which: str) -> None:
+        if which == "launcher" and self.ctx.tray and not self.quitting:
+            self._hide_launcher()
+            return
         w = getattr(self, which, None)
         setattr(self, which, None)
         self._destroy(w)
@@ -230,6 +274,20 @@ class Windows:
         self._remember(self.chat, "chat")
         self.chat.events.closed += lambda: setattr(self, "chat", None)
         return True
+
+
+def _no_taskbar(w) -> None:
+    """Keep a small window (the quick bar) out of the taskbar; it's still on screen and in Alt+Tab."""
+    def go():
+        try:
+            w.native.ShowInTaskbar = False
+        except Exception:
+            pass
+    try:
+        from System import Action           # pythonnet, there on Windows with pywebview
+        w.native.BeginInvoke(Action(go))
+    except Exception:
+        go()
 
 
 def _safe(fn):

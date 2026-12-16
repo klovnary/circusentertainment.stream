@@ -39,6 +39,7 @@ DEFAULTS = {
     "np_layout": "auto",             # auto (strip when the window is wide) | card | strip
     "port": 17608,                    # fixed, so OBS browser-source links keep working
     "check_updates": True,
+    "tray": True,                     # closing the launcher keeps Stream Gear running in the tray
     "launcher": {"x": None, "y": None},
     "bar": {"x": None, "y": None},
     "chat": {"width": 380, "height": 640, "x": None, "y": None},

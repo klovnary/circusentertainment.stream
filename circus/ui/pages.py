@@ -316,6 +316,9 @@ def settings_page(ctx) -> None:
             if ctx.hotkeys and ctx.hotkeys.failed:
                 ui.html(f'<div class="hint bad">Another program already uses: {esc(", ".join(LABEL[n] for n in ctx.hotkeys.failed))}</div>',
                         sanitize=False)
+            ui.switch("Close to the tray: closing the launcher keeps Stream Gear running by the clock, so overlays keep "
+                      "working. Quit from the tray icon. Takes effect after a restart.", value=s["tray"],
+                      on_change=lambda e: s.__setitem__("tray", e.value)).props("dark dense color=primary")
             ui.switch("Keep the quick bar above other windows", value=s["bar_on_top"],
                       on_change=lambda e: ctx.windows.set_bar_on_top(e.value)).props("dark dense color=primary")
             ui.switch("Check GitHub for updates", value=s["check_updates"],

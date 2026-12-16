@@ -38,7 +38,8 @@ class Context:
         self.hotkeys: Hotkeys | None = None
         self.port = self.settings["port"]
         self.show_started = 0.0
-        self.port_note = ""                 # set when the usual OBS port was taken
+        self.port_note = ""
+        self.tray = None                    # the tray icon, when it's on                 # set when the usual OBS port was taken
         self._toast = ("", 0.0)
         self._obs = (0.0, False)
 
