@@ -279,6 +279,8 @@ def main() -> None:
         ctx.port_note = (f"Port {ctx.settings['port']} is busy (another program has it), so OBS links use {ctx.port} "
                          f"for now. Overlays already in OBS won't update until Stream Gear gets {ctx.settings['port']} back.")
     ctx.np.start()
+    from .shortcut import sync as sync_shortcut
+    sync_shortcut(ctx.settings)
 
     if ctx.settings["check_updates"]:
         ctx.updater = Updater(lambda: os._exit(0))
