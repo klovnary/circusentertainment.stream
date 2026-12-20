@@ -40,11 +40,11 @@ def launcher_page(ctx) -> None:
     ui.on("show", ctx.start_show)
     ui.on("update", lambda: ctx.updater and ctx.updater.install())
 
-    def copied():
-        ctx.toast("Link copied. Or drag the button onto OBS to add it.")
+    def said(text):
+        ctx.toast(text, 7)
         draw()
 
-    ui.on("copied", copied)
+    wire_copy(said)
 
     def draw():
         root.set_content(render_launcher(ctx))
@@ -54,15 +54,56 @@ def launcher_page(ctx) -> None:
 
 
 def obs_link(url: str, w: int, h: int, layer: str, label: str, cls: str) -> str:
-    """A link you can drag onto OBS: OBS (v25+) makes the Browser Source itself, named and sized from
-    layer-name / layer-width / layer-height in the link. Clicking copies the plain link instead."""
-    from urllib.parse import quote
-    sep = "&" if "?" in url else "?"
-    drop = f"{url}{sep}layer-name={quote(layer)}&layer-width={w}&layer-height={h}"
-    copy = (f"navigator.clipboard.writeText('{url}').then(function(){{emitEvent('copied');}});return false;")
-    drag = "event.dataTransfer.setData('text/uri-list',this.href);event.dataTransfer.setData('text/plain',this.href);"
-    return (f'<a class="{cls} drag" href="{esc(drop)}" draggable="true" ondragstart="{drag}" onclick="{copy}" '
-            f'title="Drag onto OBS to add it as a Browser Source, or click to copy the link">{esc(label)}</a>')
+    """A button that copies an overlay link. Paste it into OBS: + → Browser → URL, with this width and height."""
+    import json
+    arg = esc(json.dumps({"url": url, "w": w, "h": h}))
+    return (f'<a class="{cls}" onclick="emitEvent(\'copylink\', {arg})" '
+            f'title="Copy the link, then in OBS: + → Browser → paste it as the URL, size {w} × {h}">'
+            f'{esc(label)}<span class="sz">{w}×{h}</span></a>')
+
+
+def copy_text(text: str) -> bool:
+    """Put text on the Windows clipboard from the app itself (the page's own clipboard can be blocked)."""
+    import sys
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    from ctypes import wintypes
+    k32, u32 = ctypes.windll.kernel32, ctypes.windll.user32
+    k32.GlobalAlloc.restype = wintypes.HGLOBAL
+    k32.GlobalLock.argtypes = (wintypes.HGLOBAL,); k32.GlobalLock.restype = ctypes.c_void_p
+    k32.GlobalUnlock.argtypes = (wintypes.HGLOBAL,)
+    u32.SetClipboardData.argtypes = (wintypes.UINT, wintypes.HANDLE)
+    data = text.encode("utf-16-le") + b"\x00\x00"
+    for _ in range(5):                                   # another program may hold the clipboard a moment
+        if u32.OpenClipboard(None):
+            break
+        import time
+        time.sleep(0.05)
+    else:
+        return False
+    try:
+        u32.EmptyClipboard()
+        h = k32.GlobalAlloc(0x0002, len(data))           # GMEM_MOVEABLE
+        p = k32.GlobalLock(h)
+        ctypes.memmove(p, data, len(data))
+        k32.GlobalUnlock(h)
+        return bool(u32.SetClipboardData(13, h))         # CF_UNICODETEXT
+    finally:
+        u32.CloseClipboard()
+
+
+def wire_copy(say) -> None:
+    """Handle the copy buttons on this page. say(text) shows the result."""
+    def go(e):
+        a = e.args if isinstance(e.args, dict) else (e.args[0] if isinstance(e.args, (list, tuple)) and e.args else {})
+        url, w, h = a.get("url", ""), a.get("w"), a.get("h")
+        if not url:
+            return
+        if not copy_text(url):
+            ui.clipboard.write(url)
+        say(f"Link copied. In OBS: + → Browser → paste it as the URL, width {w}, height {h}.")
+    ui.on("copylink", go)
 
 
 def _tile(event, ic, name, sub, state, on, key, quiet=False) -> str:
@@ -167,7 +208,7 @@ def render_launcher(ctx) -> str:
         f'<div class="tiles">{tiles}</div>'
         '<div class="go"><a class="show" onclick="emitEvent(\'show\')"><span class="t">Start the show</span>'
         f'<span class="s">{esc(show_set)}</span></a>'
-        + obs_link(ctx.overlay_url("strip"), 880, 110, "Now Playing - strip", "Now Playing → OBS", "tool") + '</div>'
+        + obs_link(ctx.overlay_url("strip"), 880, 110, "Now Playing - strip", "Copy Now Playing link", "tool") + '</div>'
         f'{toast}<div class="lfoot">{lights}<span style="flex:1"></span><span class="ver">v{__version__}</span>{upd}'
         '<a class="lbtn" onclick="emitEvent(\'settings\')">Settings</a></div></div></div>')
 
@@ -302,8 +343,8 @@ def settings_page(ctx) -> None:
                       on_change=lambda e: ctx.np.set_tracking(e.value)).props("dark dense color=primary")
             ui.switch("Only follow the Spotify app (off: whatever Windows says is playing)", value=bool(s["spotify_app"]),
                       on_change=lambda e: s.__setitem__("spotify_app", "spotify" if e.value else "")).props("dark dense color=primary")
-            ui.html('<div class="hint" style="margin-top:8px"><b>On stream (best):</b> drag one onto the OBS preview and OBS adds it as a '
-                    'see-through Browser Source, in your chosen theme. Click instead to copy the link.</div>'
+            ui.html('<div class="hint" style="margin-top:8px"><b>On stream (best):</b> click one to copy its link. In OBS: <b>+</b> → '
+                    '<b>Browser</b> → paste it as the URL and use the size on the button. It\'s see-through, in your chosen theme.</div>'
                     '<div class="olinks">'
                     + obs_link(ctx.overlay_url("card"), 440, 150, "Now Playing - card", "Card", "olink")
                     + obs_link(ctx.overlay_url("strip"), 880, 110, "Now Playing - strip", "Wide strip", "olink")
@@ -312,7 +353,7 @@ def settings_page(ctx) -> None:
                     'so OBS never stretches or shrinks it. Right-click → Transform → Reset Transform after changing it. '
                     'Add <code>&amp;bg=none</code> for no backing plate, '
                     '<code>&amp;hidepaused=1</code> to hide while paused.</div>', sanitize=False)
-            ui.on("copied", lambda: ui.notify("Link copied", position="bottom", timeout=1200))
+            wire_copy(lambda t: ui.notify(t, position="bottom", timeout=5000))
             ui.html('<div class="hint" style="margin-top:8px"><b>Or the Now Playing window</b> (Spotify tile) with OBS '
                     '<b>Window Capture</b>: pick "[CircusStreamGear.exe]: Now Playing - Stream Gear". Keep it open, not minimized.</div>',
                     sanitize=False)

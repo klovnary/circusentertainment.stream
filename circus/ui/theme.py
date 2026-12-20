@@ -91,11 +91,11 @@ a { color: inherit; text-decoration: none; cursor: pointer; }
 .tool { height: 42px; box-sizing: border-box; display: flex; align-items: center; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line);
         background: var(--tile); font-size: 12.5px; font-weight: 500; color: var(--text); cursor: pointer; white-space: nowrap; }
 .tool:hover { border-color: var(--border); background: var(--panel); }
-.drag { cursor: grab; } .drag:active { cursor: grabbing; }
 .olinks { display: flex; gap: 8px; margin: 6px 0 4px; }
 .olink { display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--border); background: var(--tile);
          font-size: 12.5px; font-weight: 500; color: var(--text); }
 .olink:hover { border-color: var(--accent); }
+.olink .sz, .tool .sz { margin-left: 8px; font-size: 11px; color: var(--muted); font-weight: 400; }
 .lfoot { position: absolute; left: 0; right: 0; bottom: 0; height: 36px; background: var(--panel); border-top: 1px solid var(--line);
          display: flex; align-items: center; gap: 14px; padding: 0 10px 0 14px; font-size: 11px; color: var(--muted); white-space: nowrap; }
 .lfoot .light { display: inline-flex; align-items: center; gap: 5px; }

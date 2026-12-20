@@ -46,7 +46,7 @@ Settings → **Look** has three muted, tonal themes: **Slate** (cool blue-greys)
 
 ## Now Playing in OBS
 
-**Browser Source (best):** in Settings, under Spotify, drag **Card** or **Wide strip** onto the OBS preview. OBS adds it as a see-through Browser Source, already named and sized (the launcher's **Now Playing → OBS** button does the same for the strip). Click instead to copy the link.
+**Browser Source (best):** in Settings, under Spotify, click **Card** or **Wide strip** to copy its link (the launcher's **Copy Now Playing link** copies the strip). In OBS: **+** → **Browser** → paste it as the URL and use the width and height shown on the button.
 
 **Keep it sharp:** don't resize the source with the red handles. Set the size you want on screen in the source's **Properties** (Width × Height, keeping the shape: strip about 8:1, e.g. 640 × 80; card about 3:1, e.g. 330 × 112), then right-click → Transform → **Reset Transform**. The overlay draws its text at exactly that size, so OBS shows it pixel for pixel. Scaling it in OBS, up or down, is what makes text soft or jagged.
 

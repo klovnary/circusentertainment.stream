@@ -154,8 +154,9 @@ def add_page(ctx) -> None:
 
 # ---------------------------------------------------------------- the counters window
 def counters_page(ctx) -> None:
-    from .pages import obs_link
+    from .pages import obs_link, wire_copy
     _head(ctx)
+    wire_copy(lambda t: ui.notify(t, position="bottom", timeout=5000))
     cs = ctx.counters
     state = {"game": cs.current_game() or next(iter(cs.data["games"]), "")}
     nums: dict[str, ui.html] = {}
@@ -218,7 +219,8 @@ def counters_page(ctx) -> None:
                 links += (obs_link(f"{base}/overlay/poe-map?skin=game", 400, 480, "PoE map card", "Map card + counters", "olink")
                           + obs_link(f"{base}/overlay/poe-map?layout=strip&skin=game", 1100, 120, "PoE map strip", "Map strip + counters", "olink"))
             ui.html(f'<div class="olinks" style="flex-wrap:wrap">{links}</div>'
-                    '<div class="hint">Drag onto OBS, or click to copy. They show the counters ticked "On stream" for '
+                    '<div class="hint">Click one to copy its link. In OBS: <b>+</b> → <b>Browser</b> → paste it as the URL, and set '
+                    'the width and height shown on the button. They show the counters ticked "On stream" for '
                     'the game you\'re playing, with milestone and chat pop-ups. '
                     + ('Path of Exile overlays use the game look; add <code>&amp;skin=theme</code> for your Stream Gear '
                        'colours. The map card has the counters built in (add <code>&amp;counters=0</code> to leave them out), '
