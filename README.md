@@ -37,7 +37,7 @@ strip 880×90), in the game's own look (`skin=game`) or your theme (`skin=theme`
 ## Aspirant's Record
 
 If you have [Aspirant's Record](https://github.com/klovnary/aspirantsrecord), Stream Gear starts it hidden when Path of
-Exile 2 opens and shows its map card (`/overlay/poe-map`, card 400×380, strip 880×120): map timer, last maps and deaths,
+Exile 2 opens and shows its map card (`/overlay/poe-map`, card 400×480, strip 1100×120): map timer, last maps, deaths and your PoE2 counters in one box (`&counters=0` leaves them out),
 in the PoE look or your theme. Deaths also make moments ("Rolled right into it"), and a new character resets the counters.
 
 ## Look

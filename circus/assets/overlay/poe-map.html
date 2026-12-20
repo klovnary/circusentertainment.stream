@@ -1,10 +1,12 @@
 <!doctype html>
 <!--
   The Path of Exile map card: map timer, last maps and deaths, from Aspirant's Record (it has to be
-  running; Stream Gear starts it hidden when the game opens). Counter moments pop up here too.
+  running; Stream Gear starts it hidden when the game opens), with your PoE2 counters underneath.
+  Counter pop-ups (milestones, !tink, moments) show here too.
     ?layout=card (default, 400x380) | strip (880x120)
     ?skin=game (default: the Path of Exile look) | theme (your Stream Gear colours)
     ?recent=0..5  how many past maps to list   ?bg=plate | none | solid
+    ?counters=0   leave out the PoE2 counters (Rolls, flasks…) shown under Deaths
 -->
 <html lang="en"><head><meta charset="utf-8"><title>PoE map card · Stream Gear</title>
 <style>
@@ -59,7 +61,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
 /* The card is laid out at the tracker's width and scaled to the Browser Source, so it looks the
    same on stream as in the tracker, at any size. */
 .stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; transform: scale(var(--s, 1)); }
-.card-l { width: 360px; } .strip-l { width: 880px; }
+.card-l { width: 360px; } .strip-l { width: 1100px; }
 /* over the game: a see-through plate, and a dark outline on every text */
 .kc { background: linear-gradient(180deg, rgba(18,13,9,.90), rgba(10,8,6,.86)); box-shadow: inset 0 1px 0 rgba(255,222,165,.10), 0 4px 18px rgba(0,0,0,.55);
       backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
@@ -104,6 +106,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
 .theme .kc-dnum.hot { filter: none; color: var(--bad); }
 .theme .toast { font-family: 'Inter', 'Segoe UI', sans-serif; font-weight: 600; font-size: 14px; letter-spacing: 0; color: var(--text);
                 background: var(--plate1); border: 1px solid var(--accent); border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.45); }
+.cnt .kc-r { height: 26px; line-height: 26px; }
+.cnt .kc-r .v { font-size: 20px; }
+.cnt .kc-gold { text-shadow: none; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000) drop-shadow(0 2px 3px rgba(0,0,0,.9)); }
+.theme .cnt .kc-gold { filter: none; text-shadow: 0 0 3px rgba(0,0,0,.85), 0 1px 3px rgba(0,0,0,.85); }
+.cnt .kc-r .n { font-size: 14px; }
+.pop { animation: cpop .7s ease-out; display: inline-block; transform-origin: 100% 60%; }
+@keyframes cpop { 0% { transform: scale(1.25); } 100% { transform: scale(1); } }
+.ks .cnt { flex: .9; min-width: 0; } .ks .cnt .kc-r { height: 24px; line-height: 24px; } .ks .cnt .kc-r .v { font-size: 18px; }
+.theme .cnt .kc-r .v { color: var(--text); font-weight: 600; }
 .wait { font: 600 13px 'Inter', 'Segoe UI', sans-serif; color: #cfd3d8; padding: 10px 14px; text-shadow: 0 0 3px #000; }
 </style></head>
 <body>
@@ -114,7 +125,22 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
   var layout = q.get('layout') === 'strip' ? 'strip' : 'card';
   var stage = document.getElementById('stage');
   stage.classList.add(layout + '-l', 'bg-' + (q.get('bg') || 'plate'), q.get('skin') === 'theme' ? 'theme' : 'poe');
-  var W = layout === 'strip' ? 880 : 360;
+  var W = layout === 'strip' ? 1100 : 360;
+  var showCounters = q.get('counters') !== '0';
+  var lastRun = {};
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function counterRows(cs, max) {
+    return cs.slice(0, max).map(function (c) {
+      return '<div class="kc-r"><span class="n">' + esc(c.name) + '</span><span class="v kc-gold" data-id="' + c.id + '">' +
+             Number(c.run || 0).toLocaleString('en-US') + '</span></div>';
+    }).join('');
+  }
+  function addCounters(box, cs) {
+    if (!showCounters || !cs.length) return;
+    var kc = box.querySelector('.kc'); if (!kc) return;
+    if (layout === 'strip') kc.insertAdjacentHTML('beforeend', '<div class="ks-vr"></div><div class="cnt">' + counterRows(cs, 3) + '</div>');
+    else kc.insertAdjacentHTML('beforeend', '<div class="kc-rule"></div><div class="cnt">' + counterRows(cs, 5) + '</div>');
+  }
   var url = '/poe.json?layout=' + layout;
   var lastDeaths = null, seenToast = 0, seenEvent = -1, toastTimer = null, failures = 0, lastHtml = '', pageVersion = null, themeKey = '';
   function rgba(hex, a) { var h = String(hex || '').replace('#', ''); if (h.length !== 6) return 'rgba(0,0,0,' + a + ')';
@@ -141,7 +167,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
     try { if (d.theme) applyTheme(d.theme); } catch (e) {}
     var evs = d.events || [];
     if (seenEvent < 0) { evs.forEach(function (e) { seenEvent = Math.max(seenEvent, e.id); }); seenEvent = Math.max(seenEvent, 0); }
-    var ev = evs.filter(function (e) { return e.id > seenEvent && e.kind === 'moment'; }).pop();
+    var ev = evs.filter(function (e) { return e.id > seenEvent; }).pop();
     evs.forEach(function (e) { seenEvent = Math.max(seenEvent, e.id); });
     if (!d.ok) { stage.classList.add('gone'); return; }          // Aspirant's Record isn't running
     stage.classList.remove('gone');
@@ -149,13 +175,22 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
     lastDeaths = d.deaths;
     var t = (d.toasts || []).filter(function (x) { return x.id > seenToast; }).pop();
     if (t) { seenToast = t.id; toast(t.text); }
-    if (ev) toast(ev.text);
-    if (hit || d.html !== lastHtml) {
-      lastHtml = d.html;
+    if (ev) toast(ev.text + (ev.sub && ev.kind !== 'chat' ? ' · ' + ev.sub : ''));
+    var cs = d.counters || [];
+    var key = d.html + '|' + JSON.stringify(cs);
+    if (hit || key !== lastHtml) {
+      lastHtml = key;
       var box = document.getElementById('in');
       box.innerHTML = d.html;
+      addCounters(box, cs);
       box.classList.toggle('hit', hit);
+      cs.forEach(function (c) {
+        if (lastRun[c.id] !== undefined && c.run > lastRun[c.id]) {
+          var el = box.querySelector('[data-id="' + c.id + '"]'); if (el) el.classList.add('pop');
+        }
+      });
     }
+    cs.forEach(function (c) { lastRun[c.id] = c.run; });
     fit();
   }
   function tick() {

@@ -29,7 +29,11 @@ def counters_json(ctx, game: str = "current") -> dict:
 
 def poe_json(ctx, layout: str = "card") -> dict:
     d = ctx.aspirant.stream_data(layout) if ctx.aspirant.running else None
-    out = {"ok": bool(d), "theme": _look(ctx), "v": __version__, "events": ctx.counters.recent_events()}
+    from ..counters import POE2
+    shown = [{"id": c["id"], "name": c["name"], "run": c["run"], "goal": c["goal"]}
+             for c in ctx.counters.list(POE2) if c["show"]]
+    out = {"ok": bool(d), "theme": _look(ctx), "v": __version__, "events": ctx.counters.recent_events(),
+           "counters": shown}
     if d:
         out.update(html=d.get("html", ""), deaths=d.get("deaths"), toasts=d.get("toasts", []))
     return out
@@ -211,13 +215,14 @@ def counters_page(ctx) -> None:
             links = (obs_link(f"{base}/overlay/counters?layout=card{skin}", 320, 240, "Counters - card", "Counters card", "olink")
                      + obs_link(f"{base}/overlay/counters?layout=strip{skin}", 880, 90, "Counters - strip", "Counters strip", "olink"))
             if gid == "poe2":
-                links += (obs_link(f"{base}/overlay/poe-map?skin=game", 400, 380, "PoE map card", "Map card", "olink")
-                          + obs_link(f"{base}/overlay/poe-map?layout=strip&skin=game", 880, 120, "PoE map strip", "Map strip", "olink"))
+                links += (obs_link(f"{base}/overlay/poe-map?skin=game", 400, 480, "PoE map card", "Map card + counters", "olink")
+                          + obs_link(f"{base}/overlay/poe-map?layout=strip&skin=game", 1100, 120, "PoE map strip", "Map strip + counters", "olink"))
             ui.html(f'<div class="olinks" style="flex-wrap:wrap">{links}</div>'
                     '<div class="hint">Drag onto OBS, or click to copy. They show the counters ticked "On stream" for '
                     'the game you\'re playing, with milestone and chat pop-ups. '
                     + ('Path of Exile overlays use the game look; add <code>&amp;skin=theme</code> for your Stream Gear '
-                       'colours. The map card needs Aspirant\'s Record running.' if gid == "poe2" else
+                       'colours. The map card has the counters built in (add <code>&amp;counters=0</code> to leave them out), '
+                       'so you only need one overlay; it needs Aspirant\'s Record running.' if gid == "poe2" else
                        'Add <code>&amp;skin=theme</code> or leave it: games without their own look use your theme.')
                     + '</div>', sanitize=False)
 
