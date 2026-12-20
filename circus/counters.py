@@ -23,6 +23,7 @@ from .keys import key_name
 
 POE2 = "poe2"
 POE2_EXES = ["pathofexile_x64steam.exe", "pathofexilesteam.exe", "pathofexile_x64.exe", "pathofexile.exe"]
+CHAT_IDLE = 20.0            # seconds with no keys while "typing": assume chat closed
 CHAT_WINDOW = 30.0          # seconds: one chat command per chatter per counter
 MOMENT_ROLL, MOMENT_FLASK = 2.0, 3.0   # seconds before a death that make a "moment"
 TAP_SECONDS = 0.35          # "taps only" counters: a press longer than this is a hold (e.g. sprinting) and doesn't count
@@ -79,6 +80,7 @@ class Counters:
         self._down: set[int] = set()         # keys held right now (a held key counts once)
         self._pressed: dict[int, tuple] = {}  # taps-only keys: vk -> (pressed at, game)
         self._chat_open = False              # in-game chat is open: don't count typing
+        self._chat_at = 0.0                  # last key while chat was open
         self._chat_seen: dict[tuple, float] = {}
         self._last: dict[str, float] = {}    # moment -> time of the last press
         self.capture = None                  # set by the add-counter card: the next key goes here
@@ -208,19 +210,29 @@ class Counters:
             fn, self.capture = self.capture, None
             fn(vk)
             return
+        if vk in (0x01, 0x02):                # a mouse click: you're playing, not typing
+            self._chat_open = False
         game = self.game_for_exe(exe)
         if not game:
-            self._chat_open = False
+            if exe:
+                self._chat_open = False
             return
         g = self.data["games"][game]
+        now = time.time()
+        if self._chat_open and now - self._chat_at > CHAT_IDLE:
+            self._chat_open = False           # a guess went stale (e.g. Enter on a menu, not chat)
         if g.get("chat_key", True):
             if vk == 0x0D:                    # Enter opens chat, and sends/closes it
                 self._chat_open = not self._chat_open
+                self._chat_at = now
                 return
             if vk == 0x1B:
                 self._chat_open = False
                 return
-        if self._chat_open or self._down & {0x11, 0x12}:   # typing, or Ctrl/Alt combos
+        if self._chat_open:
+            self._chat_at = now
+            return
+        if self._down & {0x11, 0x12}:         # Ctrl/Alt combos
             return
         for c in self.data["counters"]:
             if c["game"] == game and c["key"] == vk:

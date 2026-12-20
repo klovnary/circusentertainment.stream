@@ -61,7 +61,7 @@ class Context:
             c.on_key(vk, False, "")
             return
         # only ask which program is in front for keys that matter (a counter's key, Enter/Esc, or a capture)
-        if c.capture or vk in (0x0D, 0x1B) or any(x["key"] == vk for x in c.data["counters"]):
+        if c.capture or vk in (0x0D, 0x1B, 0x01, 0x02) or any(x["key"] == vk for x in c.data["counters"]):
             c.on_key(vk, True, foreground_exe())
         else:
             c.on_key(vk, True, "")

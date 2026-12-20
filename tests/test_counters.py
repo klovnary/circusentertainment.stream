@@ -105,3 +105,12 @@ def test_hotkey_text():
     assert parse_hotkey("N") is None and parse_hotkey("Shift+N") is None   # would steal a game key
     assert format_hotkey("Win+Shift+F5") == "Shift+Win+F5"
     assert tidy_command("  TINK ") == "!tink"
+
+
+def test_stale_enter_guess_is_cleared_by_a_click(tmp_path):
+    c = make(tmp_path)
+    c.on_key(0x0D, True, GAME); c.on_key(0x0D, False, "")    # Enter on a menu: we wrongly think chat is open
+    c.on_key(0x01, True, GAME); c.on_key(0x01, False, "")    # you click to move: playing again
+    c.on_key(0x0D, True, GAME); c.on_key(0x0D, False, "")    # now Enter really opens chat
+    c.on_key(0x20, True, GAME); c.on_key(0x20, False, "")
+    assert rolls(c)["run"] == 0
