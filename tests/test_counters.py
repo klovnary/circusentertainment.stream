@@ -23,8 +23,23 @@ def test_poe2_preset_and_key_counts_only_in_game(tmp_path):
 
 def test_held_key_counts_once(tmp_path):
     c = make(tmp_path)
+    x = c.add(POE2, "Flask spam", key=0x33)
     for _ in range(5):
-        c.on_key(0x20, True, GAME)            # key repeat
+        c.on_key(0x33, True, GAME)            # key repeat
+    c.on_key(0x33, False, "")
+    assert c.get(x["id"])["run"] == 1
+
+
+def test_rolls_count_taps_not_sprint_holds(tmp_path, monkeypatch):
+    import circus.counters as m
+    c = make(tmp_path)
+    now = [1000.0]
+    monkeypatch.setattr(m.time, "time", lambda: now[0])
+    c.on_key(0x20, True, GAME); now[0] += 0.12; c.on_key(0x20, False, "")      # tap: a roll
+    assert rolls(c)["run"] == 1
+    c.on_key(0x20, True, GAME)
+    for _ in range(10):
+        now[0] += 0.1; c.on_key(0x20, True, GAME)                             # held: sprinting
     c.on_key(0x20, False, "")
     assert rolls(c)["run"] == 1
 
@@ -70,7 +85,7 @@ def test_milestone_and_reset_and_persist(tmp_path):
 
 def test_moment_after_roll(tmp_path):
     c = make(tmp_path)
-    c.on_key(0x20, True, GAME)
+    c.on_key(0x20, True, GAME); c.on_key(0x20, False, "")
     c.on_death()
     assert any(e["text"] == "Rolled right into it" for e in c.recent_events())
 

@@ -115,6 +115,7 @@ def add_page(ctx) -> None:
             catcher = KeyCatcher(ctx, kl)
             ui.button("Press a key…", on_click=catcher.arm).props("flat dense color=primary")
             ui.button("Clear", on_click=catcher.clear).props("flat dense color=grey")
+        taps = ui.checkbox("Taps only: holding the key doesn't count (e.g. hold to sprint)").props("dark dense color=primary")
         with ui.row().classes("items-center gap-2 w-full no-wrap"):
             hk = ui.input("My hotkey (+1)", placeholder="Ctrl+Alt+L").props("dark dense outlined").classes("w-1/2")
             cmd = ui.input("Chat command", placeholder="!tink").props("dark dense outlined").classes("w-1/2")
@@ -137,7 +138,7 @@ def add_page(ctx) -> None:
                 ui.notify("Play a game first, then press the hotkey, or pick a game above.", type="warning")
                 return
             cs.add(g, name.value, key=catcher.vk, hotkey=h, command=tidy_command(cmd.value or ""),
-                   goal=int(goal.value or 0), every=int(every.value or 0))
+                   goal=int(goal.value or 0), every=int(every.value or 0), taps=bool(taps.value))
             ctx.hotkeys_changed()
             ctx.toast(f"New counter: {name.value.strip()}")
             ctx.windows.close_add()
@@ -239,6 +240,8 @@ def counters_page(ctx) -> None:
                     ui.button("Change…", on_click=catcher.arm).props("flat dense color=primary")
                     ui.button("No key", on_click=lambda cid=c["id"], cat=catcher: (cat.clear(), cs.update(cid, key=None))) \
                         .props("flat dense color=grey")
+                tp = ui.checkbox("Taps only: holding the key doesn't count (e.g. hold to sprint)", value=c.get("taps", False)) \
+                    .props("dark dense color=primary")
                 with ui.row().classes("w-full no-wrap gap-2"):
                     hk = ui.input("Hotkey (+1)", value=c["hotkey"]).props("dark dense outlined").classes("w-1/2")
                     cm = ui.input("Chat command", value=c["command"]).props("dark dense outlined").classes("w-1/2")
@@ -247,13 +250,14 @@ def counters_page(ctx) -> None:
                     ev = ui.number("Pop-up every", value=c["every"], min=0, format="%d").props("dark dense outlined").classes("w-1/2")
                 sh = ui.switch("On stream (shown on the overlay)", value=c["show"]).props("dark dense color=primary")
 
-                def save(cid=c["id"], nm=nm, hk=hk, cm=cm, gl=gl, ev=ev, sh=sh):
+                def save(cid=c["id"], nm=nm, hk=hk, cm=cm, gl=gl, ev=ev, sh=sh, tp=tp):
                     h = _hotkey_ok(hk.value)
                     if h is None:
                         ui.notify("That hotkey needs Ctrl, Alt or Win, like Ctrl+Alt+L.", type="warning")
                         return
                     cs.update(cid, name=(nm.value or "Counter").strip()[:40], hotkey=h, command=cm.value or "",
-                              goal=int(gl.value or 0), every=int(ev.value or 0), show=bool(sh.value))
+                              goal=int(gl.value or 0), every=int(ev.value or 0), show=bool(sh.value),
+                              taps=bool(tp.value))
                     ctx.hotkeys_changed()
                     ui.notify("Saved.")
                     build()

@@ -25,6 +25,7 @@ POE2 = "poe2"
 POE2_EXES = ["pathofexile_x64steam.exe", "pathofexilesteam.exe", "pathofexile_x64.exe", "pathofexile.exe"]
 CHAT_WINDOW = 30.0          # seconds: one chat command per chatter per counter
 MOMENT_ROLL, MOMENT_FLASK = 2.0, 3.0   # seconds before a death that make a "moment"
+TAP_SECONDS = 0.35          # "taps only" counters: a press longer than this is a hold (e.g. sprinting) and doesn't count
 
 QUIPS = {
     "roll": ["Professional floor inspector.", "Dodge first, ask questions later.", "Cardio for the character.",
@@ -36,11 +37,11 @@ QUIPS = {
 def _preset_poe2() -> list[dict]:
     def c(name, **kw):
         base = {"id": uuid.uuid4().hex[:8], "game": POE2, "name": name, "key": None, "hotkey": "", "command": "",
-                "goal": 0, "every": 0, "show": True, "moment": "", "run": 0, "session": 0, "all": 0}
+                "goal": 0, "every": 0, "show": True, "moment": "", "taps": False, "run": 0, "session": 0, "all": 0}
         base.update(kw)
         return base
     return [
-        c("Rolls", key=0x20, every=500, moment="roll"),
+        c("Rolls", key=0x20, every=500, moment="roll", taps=True),   # holding Space is sprinting
         c("Life flasks downed", key=0x31, every=250, moment="flask"),
         c("Mana flasks downed", key=0x32, every=250, show=False),
         c("Inventory management minigame", key=0x49, every=100, show=False),
@@ -72,9 +73,11 @@ class Counters:
                 pass
         for c in self.data["counters"]:
             c["session"] = 0                 # a new session every time Stream Gear starts
+            c.setdefault("taps", c["game"] == POE2 and c["name"] == "Rolls" and c["key"] == 0x20)
         self.events: list[dict] = []         # pop-ups for the overlays
         self._event_id = 0
         self._down: set[int] = set()         # keys held right now (a held key counts once)
+        self._pressed: dict[int, tuple] = {}  # taps-only keys: vk -> (pressed at, game)
         self._chat_open = False              # in-game chat is open: don't count typing
         self._chat_seen: dict[tuple, float] = {}
         self._last: dict[str, float] = {}    # moment -> time of the last press
@@ -120,11 +123,12 @@ class Counters:
         return next((c for c in self.data["counters"] if c["id"] == cid), None)
 
     def add(self, game: str, name: str, key=None, hotkey: str = "", command: str = "", goal: int = 0,
-            every: int = 0) -> dict:
+            every: int = 0, taps: bool = False) -> dict:
         with self.lock:
             c = {"id": uuid.uuid4().hex[:8], "game": game, "name": (name or "Counter").strip()[:40], "key": key,
                  "hotkey": hotkey, "command": tidy_command(command), "goal": max(0, int(goal or 0)),
-                 "every": max(0, int(every or 0)), "show": True, "moment": "", "run": 0, "session": 0, "all": 0}
+                 "every": max(0, int(every or 0)), "show": True, "moment": "", "taps": bool(taps),
+                 "run": 0, "session": 0, "all": 0}
             self.data["counters"].append(c)
             self._changed()
             return c
@@ -136,7 +140,7 @@ class Counters:
                 return
             if "command" in fields:
                 fields["command"] = tidy_command(fields["command"])
-            for k in ("name", "key", "hotkey", "command", "goal", "every", "show"):
+            for k in ("name", "key", "hotkey", "command", "goal", "every", "show", "taps"):
                 if k in fields:
                     c[k] = fields[k]
             self._changed()
@@ -191,6 +195,11 @@ class Counters:
         """From the key listener. exe is the program in front. Only keys a counter uses are looked at."""
         if not down:
             self._down.discard(vk)
+            p = self._pressed.pop(vk, None)
+            if p and time.time() - p[0] <= TAP_SECONDS:      # a tap, not a hold
+                for c in self.data["counters"]:
+                    if c["game"] == p[1] and c["key"] == vk and c.get("taps"):
+                        self.bump(c["id"])
             return
         if vk in self._down:
             return                            # key repeat while held
@@ -215,7 +224,10 @@ class Counters:
             return
         for c in self.data["counters"]:
             if c["game"] == game and c["key"] == vk:
-                self.bump(c["id"])
+                if c.get("taps"):
+                    self._pressed[vk] = (time.time(), game)     # decided when the key comes back up
+                else:
+                    self.bump(c["id"])
 
     def on_chat(self, user: str, text: str) -> None:
         """From the Twitch chat reader."""
@@ -289,7 +301,7 @@ def describe(c: dict) -> str:
     """'Space · Ctrl+Alt+L · !tink' — how a counter goes up."""
     parts = []
     if c.get("key") is not None:
-        parts.append(key_name(c["key"]))
+        parts.append(key_name(c["key"]) + (" (taps)" if c.get("taps") else ""))
     if c.get("hotkey"):
         parts.append(c["hotkey"])
     if c.get("command"):

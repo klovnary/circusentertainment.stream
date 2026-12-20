@@ -24,7 +24,7 @@ Windows may say "Windows protected your PC" because the app isn't signed yet. Cl
 Silly tallies for chat, in any game: open **Counters** from the launcher, or press **Ctrl+Alt+N** over your game for a
 small card that makes one for the game in front. A counter goes up from any of:
 
-- **a key or mouse button**, counted only while that game is the window in front (a held key counts once; typing in
+- **a key or mouse button**, counted only while that game is the window in front (a held key counts once, or with "taps only" not at all, so holding Space to sprint isn't a roll; typing in
   the game's chat isn't counted). Only the keys you pick are looked at; nothing is recorded and nothing is sent to the game.
 - **your own hotkey**, for things no key can detect (a great drop).
 - **a Twitch chat command** like `!tink` (each chatter counts once per 30 seconds). Chat is read anonymously; no account,
