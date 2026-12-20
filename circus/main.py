@@ -18,9 +18,14 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from nicegui import app as ng_app, ui
 
 from . import __version__, obs, twitch
+from .aspirant import Aspirant
 from .config import Settings, data_dir
+from .counters import Counters
+from .keys import KeyListener, foreground_exe
+from .twitchchat import ChatReader
 from .hotkeys import Hotkeys
 from .nowplaying import NowPlaying
+from .ui.counters_ui import add_page, counters_page, counters_json, poe_json
 from .ui.pages import bar_page, launcher_page, settings_page
 from .ui.theme import DEFAULT_THEME, KEYS, THEMES, theme
 from .updater import Updater
@@ -39,9 +44,70 @@ class Context:
         self.port = self.settings["port"]
         self.show_started = 0.0
         self.port_note = ""
-        self.tray = None                    # the tray icon, when it's on                 # set when the usual OBS port was taken
+        self.tray = None                    # the tray icon, when it's on
+        self.counters = Counters(data_dir() / "counters.json")
+        self.aspirant = Aspirant(self)
+        self.chat_reader = ChatReader(lambda: self.settings["twitch_channel"] if self.settings["chat_commands"] else "",
+                                      self.counters.on_chat)
+        self.keys = KeyListener(self._on_key)
+        self.add_open_for = ""              # the game the add-counter card is making a counter for
         self._toast = ("", 0.0)
         self._obs = (0.0, False)
+
+    # ------------------------------------------------------------ counters, hotkeys, watching games
+    def _on_key(self, vk: int, down: bool) -> None:
+        c = self.counters
+        if not down:
+            c.on_key(vk, False, "")
+            return
+        # only ask which program is in front for keys that matter (a counter's key, Enter/Esc, or a capture)
+        if c.capture or vk in (0x0D, 0x1B) or any(x["key"] == vk for x in c.data["counters"]):
+            c.on_key(vk, True, foreground_exe())
+        else:
+            c.on_key(vk, True, "")
+
+    def hotkey_bindings(self) -> dict:
+        if not self.settings["hotkeys"]:
+            return {}
+        k = self.settings["keys"]
+        out = {k.get("spotify", ""): self.act_spotify, k.get("obs", ""): self.act_obs,
+               k.get("twitch", ""): self.act_twitch, k.get("chat", ""): self.act_chat,
+               k.get("add_counter", ""): self.act_add_counter}
+        out.update(self.counters.hotkeys())
+        return {t: f for t, f in out.items() if t}
+
+    def hotkeys_changed(self) -> None:
+        if self.hotkeys:
+            self.hotkeys.reload()
+
+    def act_add_counter(self) -> None:
+        """The add-counter card, for the game in front right now (or the last one played)."""
+        exe = foreground_exe()
+        if exe and not _ours(exe):
+            self.counters.last_game = exe
+        self.add_open_for = self.counters.last_game
+        if self.windows:
+            self.windows.open_add()
+
+    def watch(self) -> None:
+        """Every 2 seconds: which game is in front (kept while you alt-tab) and whether PoE2 or
+        Aspirant's Record are running. A glance at the running-program list; nothing is searched."""
+        import psutil
+        while True:
+            try:
+                exe = foreground_exe()
+                if exe and not _ours(exe):
+                    self.counters.last_game = exe
+                procs = {}
+                for p in psutil.process_iter(["name"]):
+                    n = (p.info["name"] or "").lower()
+                    if n:
+                        procs[n] = p
+                self.aspirant.seen(procs)
+                self.aspirant.tick()
+            except Exception as e:
+                print("watcher:", e)
+            time.sleep(2)
 
     # ------------------------------------------------------------ little helpers
     def toast(self, text: str, seconds: float = 4) -> None:
@@ -102,6 +168,23 @@ class Context:
             if self.windows:
                 self.windows.open_settings()
 
+    def act_aspirant(self) -> None:
+        """Aspirant's Record tile: open its window (it swaps out a hidden copy by itself)."""
+        import subprocess
+        from .aspirant import find_exe
+        path = find_exe(self.settings["ar_path"])
+        if not path:
+            self.toast("Aspirant's Record wasn't found. Point to it in Settings.")
+            if self.windows:
+                self.windows.open_settings()
+            return
+        self.settings["ar_path"] = path
+        try:
+            subprocess.Popen([path], cwd=str(Path(path).parent), close_fds=True)
+            self.toast("Opening Aspirant's Record…")
+        except OSError:
+            self.toast("Couldn't open Aspirant's Record.")
+
     def act_chat(self) -> None:
         if self.windows and not self.windows.toggle_chat():
             self.toast("Set your Twitch channel in Settings first.")
@@ -138,6 +221,18 @@ def free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
+
+
+_NOT_GAMES = {"explorer.exe", "obs64.exe", "obs32.exe", "discord.exe", "spotify.exe", "chrome.exe", "msedge.exe",
+              "firefox.exe", "brave.exe", "opera.exe", "steam.exe", "steamwebhelper.exe", "searchhost.exe",
+              "shellexperiencehost.exe", "startmenuexperiencehost.exe", "applicationframehost.exe", "taskmgr.exe",
+              "circusstreamgear.exe", "aspirantsrecord.exe", "python.exe", "pythonw.exe", "code.exe",
+              "windowsterminal.exe", "lockapp.exe"}
+
+
+def _ours(exe: str) -> bool:
+    """Programs that aren't games (and Stream Gear itself): never 'the game in front'."""
+    return exe.lower() in _NOT_GAMES
 
 
 def close_other_copies() -> int:
@@ -203,6 +298,14 @@ def main() -> None:
     def _settings():
         settings_page(ctx)
 
+    @ui.page("/counters", title="Counters")
+    def _counters():
+        counters_page(ctx)
+
+    @ui.page("/add", title="New counter")
+    def _add():
+        add_page(ctx)
+
     api = FastAPI()
 
     @api.get("/np.json")
@@ -219,6 +322,24 @@ def main() -> None:
             return Response(status_code=404)
         return Response(c["bytes"], media_type=c["type"], headers={"Cache-Control": "no-store"})
 
+    @api.get("/counters.json")
+    def _counters_json(game: str = "current"):
+        return JSONResponse(counters_json(ctx, game), headers={"Cache-Control": "no-store"})
+
+    @api.get("/poe.json")
+    def _poe_json(layout: str = "card"):
+        return JSONResponse(poe_json(ctx, layout), headers={"Cache-Control": "no-store"})
+
+    @api.get("/overlay/counters")
+    def _ov_counters():
+        return HTMLResponse((ASSETS / "overlay" / "counters.html").read_text(encoding="utf-8"),
+                            headers={"Cache-Control": "no-store"})
+
+    @api.get("/overlay/poe-map")
+    def _ov_poe():
+        return HTMLResponse((ASSETS / "overlay" / "poe-map.html").read_text(encoding="utf-8"),
+                            headers={"Cache-Control": "no-store"})
+
     @api.get("/overlay/now-playing")
     def _overlay():
         return HTMLResponse((ASSETS / "overlay" / "now-playing.html").read_text(encoding="utf-8"),
@@ -234,10 +355,12 @@ def main() -> None:
 
     base = f"http://127.0.0.1:{ctx.port}"
     ctx.windows = Windows(ctx, base)
-    if ctx.settings["hotkeys"]:
-        ctx.hotkeys = Hotkeys({"spotify": ctx.act_spotify, "obs": ctx.act_obs,
-                               "twitch": ctx.act_twitch, "chat": ctx.act_chat})
-        ctx.hotkeys.start()
+    ctx.hotkeys = Hotkeys(ctx.hotkey_bindings)
+    ctx.hotkeys.start()
+    if ctx.settings["counters_on"]:
+        ctx.keys.start()
+    ctx.chat_reader.start()
+    threading.Thread(target=ctx.watch, daemon=True, name="watcher").start()
 
     if "--browser" in sys.argv:
         print(f"Launcher:  {base}/launcher\nQuick bar: {base}/bar\nSettings:  {base}/settings\n"

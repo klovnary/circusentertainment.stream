@@ -1,0 +1,160 @@
+<!doctype html>
+<!--
+  The counters overlay: the counters ticked "On stream" for the game you're playing, plus milestone,
+  goal, chat-command (!tink) and moment pop-ups.
+    ?layout=card (default, 320x240) | strip (880x90)
+    ?skin=game   the game's own look when it has one (Path of Exile), else your Stream Gear theme
+    ?skin=theme  always your Stream Gear theme
+    ?game=<id>   always this game instead of the one in front (e.g. game=poe2)
+    ?bg=plate | none
+-->
+<html lang="en"><head><meta charset="utf-8"><title>Counters · Stream Gear</title>
+<style>
+@font-face { font-family: 'Inter'; src: url('/fonts/InterVariable.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'Cinzel'; src: url('/fonts/Cinzel.ttf') format('truetype'); font-weight: 400 900; }
+@font-face { font-family: 'Cormorant'; src: url('/fonts/CormorantGaramond-Italic.ttf') format('truetype'); font-style: italic; font-weight: 300 700; }
+:root { --bg:#16191d; --panel:#1b1f24; --line:#2a3038; --border:#353d47; --dim:#6c7580; --muted:#99a3ae;
+        --accent:#8ea2b6; --soft:#a7b4c2; --text:#e2e6eb;
+        --plate1:rgba(27,31,36,.94); --plate2:rgba(22,25,29,.92); --edge:rgba(53,61,71,.95); --track:rgba(42,48,56,.95); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+body { font-family: 'Inter', 'Segoe UI', sans-serif; color: var(--text); }
+.stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; transform: scale(var(--s, 1)); transition: opacity .5s; }
+.stage.gone { opacity: 0; }
+.plate { position: relative; box-sizing: border-box; border: 1px solid var(--edge); border-radius: 8px;
+         background: linear-gradient(180deg, var(--plate1), var(--plate2)); box-shadow: 0 4px 18px rgba(0,0,0,.45); }
+.bg-none .plate { background: none; border-color: transparent; box-shadow: none; }
+.o { text-shadow: 0 0 3px rgba(0,0,0,.85), 0 1px 3px rgba(0,0,0,.85); }
+.bg-none .o { text-shadow: 0 0 3px #000, 0 0 3px #000, 0 2px 4px #000, 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
+
+/* card: one row per counter */
+.card { width: 320px; padding: 12px 16px 12px; }
+.card .lab { font-size: 11px; font-weight: 600; letter-spacing: 2.5px; text-transform: uppercase; color: var(--accent); margin-bottom: 4px;
+             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .row { display: flex; align-items: baseline; gap: 10px; padding: 4px 0; }
+.card .row + .row { border-top: 1px solid var(--edge); }
+.card .n { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .v { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+.card .row:first-of-type .v { font-size: 34px; }
+.goal { height: 3px; border-radius: 2px; background: var(--track); overflow: hidden; margin: 2px 0 2px; }
+.goal b { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--soft)); }
+/* strip: counters side by side */
+.strip { width: 880px; height: 90px; display: flex; align-items: center; padding: 0 18px; gap: 0; }
+.strip .lab { font-size: 11px; font-weight: 600; letter-spacing: 2.5px; text-transform: uppercase; color: var(--accent);
+              writing-mode: vertical-rl; transform: rotate(180deg); margin-right: 14px; white-space: nowrap; max-height: 80px; overflow: hidden; }
+.strip .cell { flex: 1; min-width: 0; padding: 0 14px; }
+.strip .cell:first-child { padding-left: 4px; }
+.strip .cell + .cell { border-left: 1px solid var(--edge); }
+.strip .v { font-size: 36px; font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.strip .n { font-size: 14px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pop { animation: pop .7s ease-out; }
+@keyframes pop { 0% { transform: scale(1.18); } 100% { transform: scale(1); } }
+.v { display: inline-block; transform-origin: 100% 60%; }
+.strip .v { transform-origin: 0 60%; }
+
+/* pop-ups */
+.toast { position: absolute; left: 50%; top: 0; transform: translate(-50%, -6px); white-space: nowrap; padding: 6px 14px; z-index: 5;
+         border-radius: 6px; background: var(--plate1); border: 1px solid var(--accent); color: var(--text); text-align: center;
+         box-shadow: 0 4px 12px rgba(0,0,0,.45); opacity: 0; transition: opacity .35s, transform .35s; }
+.toast.show { opacity: 1; transform: translate(-50%, 8px); }
+.toast .t { font-size: 15px; font-weight: 600; } .toast .s { font-size: 12.5px; color: var(--muted); }
+
+/* ---------- the Path of Exile look (skin=game on a PoE game) ---------- */
+.poe .plate { border: 1px solid rgba(176,130,64,.72); border-radius: 5px;
+              background: linear-gradient(180deg, rgba(18,13,9,.90), rgba(10,8,6,.86));
+              box-shadow: inset 0 1px 0 rgba(255,222,165,.10), 0 4px 18px rgba(0,0,0,.55); }
+.poe.bg-none .plate { background: none; border-color: transparent; box-shadow: none; }
+.poe .o { text-shadow: 0 0 3px #000, 0 0 3px #000, 0 2px 4px #000, 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
+.poe .lab { font-family: 'Cinzel', serif; font-weight: 700; font-size: 13px; letter-spacing: 2px; color: #f2c47a; }
+.poe .n { font-family: 'Cinzel', serif; font-weight: 700; font-size: 14px; color: #e6dbc4; }
+.poe .v { font-family: 'Cinzel', serif; font-weight: 700; background: linear-gradient(180deg, #fffaf0, #f6dfa8 50%, #dcae62);
+          -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
+          filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000) drop-shadow(0 2px 3px rgba(0,0,0,.9)); }
+.poe .card .row + .row, .poe .strip .cell + .cell { border-color: rgba(176,130,64,.45); }
+.poe .goal { background: rgba(42,32,22,.95); } .poe .goal b { background: linear-gradient(90deg, #a07a40, #f6dfa8); }
+.poe .toast { font-family: 'Cinzel', serif; background: linear-gradient(180deg, rgba(58,42,22,.97), rgba(24,18,11,.97));
+              border-color: #d9a35a; border-radius: 4px; color: #fff4da; box-shadow: 0 0 18px rgba(217,163,90,.35), 0 4px 12px rgba(0,0,0,.6); }
+.poe .toast .t { font-weight: 700; letter-spacing: 1px; }
+.poe .toast .s { font-family: 'Cormorant', Georgia, serif; font-style: italic; font-weight: 700; font-size: 16px; color: #fff; }
+</style></head>
+<body>
+<div class="stage gone" id="stage"><div class="toast" id="toast"><div class="t"></div><div class="s"></div></div><div id="in"></div></div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var layout = q.get('layout') === 'strip' ? 'strip' : 'card';
+  var skinWanted = q.get('skin') || 'game';
+  var stage = document.getElementById('stage'), box = document.getElementById('in');
+  stage.classList.add('bg-' + (q.get('bg') || 'plate'));
+  var W = layout === 'strip' ? 880 : 320;
+  var url = '/counters.json?game=' + encodeURIComponent(q.get('game') || 'current');
+  var last = {}, seen = 0, toastTimer = null, failures = 0, pageVersion = null, themeKey = '';
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function n(x) { return Number(x || 0).toLocaleString('en-US'); }
+  function rgba(hex, a) { var h = String(hex || '').replace('#', ''); if (h.length !== 6) return 'rgba(0,0,0,' + a + ')';
+    return 'rgba(' + parseInt(h.slice(0, 2), 16) + ',' + parseInt(h.slice(2, 4), 16) + ',' + parseInt(h.slice(4, 6), 16) + ',' + a + ')'; }
+  function applyTheme(t) {
+    var k = JSON.stringify(t); if (k === themeKey) return; themeKey = k;
+    var r = document.documentElement.style;
+    ['bg', 'panel', 'line', 'border', 'dim', 'muted', 'accent', 'soft', 'text'].forEach(function (x) { if (t[x]) r.setProperty('--' + x, t[x]); });
+    r.setProperty('--plate1', rgba(t.panel, .94)); r.setProperty('--plate2', rgba(t.bg, .92));
+    r.setProperty('--edge', rgba(t.border, .95)); r.setProperty('--track', rgba(t.line, .95));
+  }
+  function fit() {
+    var h = stage.offsetHeight || 1;
+    var s = Math.min(window.innerWidth / W, window.innerHeight / h);
+    stage.style.setProperty('--s', Math.max(0.2, s).toFixed(4));
+  }
+  window.addEventListener('resize', fit);
+
+  function draw(d) {
+    if (pageVersion === null) pageVersion = d.v; else if (d.v && d.v !== pageVersion) { location.reload(); return; }
+    try { if (d.theme) applyTheme(d.theme); } catch (e) {}
+    stage.classList.toggle('poe', skinWanted === 'game' && d.skin === 'poe');
+    var cs = d.counters || [];
+    stage.classList.toggle('gone', !cs.length);
+    var html;
+    if (layout === 'strip') {
+      html = '<div class="plate strip">' + cs.slice(0, 5).map(function (c) {
+        return '<div class="cell"><div class="v o" data-id="' + c.id + '">' + n(c.run) + '</div><div class="n o">' + esc(c.name) + '</div></div>';
+      }).join('') + '</div>';
+    } else {
+      html = '<div class="plate card"><div class="lab o">' + esc(d.game) + '</div>' + cs.slice(0, 6).map(function (c) {
+        var g = c.goal ? '<div class="goal"><b style="width:' + Math.min(100, c.run / c.goal * 100).toFixed(1) + '%"></b></div>' : '';
+        return '<div class="row"><span class="n o">' + esc(c.name) + (c.goal ? ' <span style="opacity:.7">/ ' + n(c.goal) + '</span>' : '') +
+               '</span><span class="v o" data-id="' + c.id + '">' + n(c.run) + '</span></div>' + g;
+      }).join('') + '</div>';
+    }
+    if (html !== box.dataset.h) {
+      box.innerHTML = html; box.dataset.h = html;
+      cs.forEach(function (c) {
+        if (last[c.id] !== undefined && c.run > last[c.id]) {
+          var el = box.querySelector('[data-id="' + c.id + '"]'); if (el) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+        }
+      });
+    }
+    cs.forEach(function (c) { last[c.id] = c.run; });
+    var ev = (d.events || []).filter(function (e) { return e.id > seen; }).pop();
+    if (ev) {
+      seen = ev.id;
+      var t = document.getElementById('toast');
+      t.querySelector('.t').textContent = ev.text; t.querySelector('.s').textContent = ev.sub || '';
+      t.querySelector('.s').style.display = ev.sub ? '' : 'none';
+      t.classList.add('show');
+      if (cs.length === 0) stage.classList.remove('gone');
+      clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); }, 4500);
+    }
+    fit();
+  }
+  function tick() {
+    fetch(url, { cache: 'no-store' }).then(function (r) { return r.json(); })
+      .then(function (d) { failures = 0; stage.style.opacity = ''; draw(d); })
+      .catch(function () { if (++failures > 20) stage.style.opacity = 0; })
+      .finally(function () { setTimeout(tick, 400); });
+  }
+  if (seen === 0) fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+    (d.events || []).forEach(function (e) { seen = Math.max(seen, e.id); });     // don't replay old pop-ups on load
+  }).finally(tick);
+})();
+</script>
+</body></html>

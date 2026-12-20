@@ -31,7 +31,13 @@ DEFAULTS = {
     "start_set": ["spotify", "obs", "twitch"],   # what "Start the show" opens
     "spotify_tracking": True,         # read the current song from Windows' media info
     "spotify_app": "spotify",         # only follow this app; "" follows whatever Windows says is playing
-    "hotkeys": True,                  # Ctrl+Alt+1..4 work while a game has focus
+    "hotkeys": True,                  # the global hotkeys below work while a game has focus
+    "keys": {"spotify": "Ctrl+Alt+1", "obs": "Ctrl+Alt+2", "twitch": "Ctrl+Alt+3", "chat": "Ctrl+Alt+4",
+             "add_counter": "Ctrl+Alt+N"},  # all changeable in Settings → Hotkeys
+    "counters_on": True,              # listen for the counters' keys while their game is in front
+    "chat_commands": True,            # read Twitch chat (anonymously) for counter commands like !tink
+    "ar_path": "",                    # Aspirant's Record's exe, learned when it runs (or set in Settings)
+    "ar_autostart": True,             # start Aspirant's Record hidden when Path of Exile 2 opens
     "bar_on_top": True,
     "chat_on_top": False,
     "np_on_top": False,              # the Now Playing window

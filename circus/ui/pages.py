@@ -11,8 +11,8 @@ from nicegui import ui
 
 from .. import __version__, obs, twitch
 from ..config import TOOLS
-from ..hotkeys import LABEL
-from .theme import CHAT, CLOSE, CSS, FIT_JS, FULL, KEYS, MIN, MUSIC, REC, SKIP, THEMES, TV, clock, esc, icon, theme, theme_style
+from ..keys import format_hotkey
+from .theme import BOOK, CHAT, CLOSE, TALLY, CSS, FIT_JS, FULL, KEYS, MIN, MUSIC, REC, SKIP, THEMES, TV, clock, esc, icon, theme, theme_style
 
 
 def _shell(ctx) -> ui.html:
@@ -26,6 +26,8 @@ def _wire(ctx, which: str) -> None:
     ui.on("obs", ctx.act_obs)
     ui.on("twitch", ctx.act_twitch)
     ui.on("chat", ctx.act_chat)
+    ui.on("counters", lambda: ctx.windows.open_counters())
+    ui.on("aspirant", ctx.act_aspirant)
     ui.on("settings", lambda: ctx.windows.open_settings())
     ui.on("min", lambda: ctx.windows.minimize(which))
     ui.on("close", lambda: ctx.windows.close(which))
@@ -75,7 +77,7 @@ def render_launcher(ctx) -> str:
     s, np = ctx.settings, ctx.np
     ch = s["twitch_channel"]
     obs_on = ctx.obs_running()
-    keys = LABEL if s["hotkeys"] else {k: "" for k in LABEL}
+    keys = {k: (v if s["hotkeys"] else "") for k, v in s["keys"].items()}
 
     # Spotify
     win = ctx.windows.np_open
@@ -104,11 +106,36 @@ def render_launcher(ctx) -> str:
         tw_sub, tw_state = "Set your channel in Settings", "No channel"
         chat_sub, chat_state = "Set your channel in Settings", "No channel"
 
+    # Counters: the game in front (or last played), and its first shown counter
+    cs = ctx.counters
+    gid = cs.current_game()
+    shown = [c for c in cs.list(gid) if c["show"]] if gid else []
+    if gid and shown:
+        co_sub = f'{cs.game_name(gid)} · {shown[0]["name"]} {shown[0]["run"]:,}'
+    elif gid:
+        co_sub = f"{cs.game_name(gid)} · no counters yet"
+    else:
+        co_sub = f'{len(cs.list())} counters · play a game to count'
+    co_on = bool(gid) and ctx.keys.running
+    co_state = "Counting" if co_on else ("Off" if not s["counters_on"] else "Waiting")
+    # Aspirant's Record
+    ar = ctx.aspirant
+    if ar.connected:
+        ar_sub, ar_state = ("Path of Exile 2 is running" if ar.game_running else "Ready for Path of Exile 2"), "Connected"
+    elif ar.running:
+        ar_sub, ar_state = "Starting…", "Starting"
+    elif s["ar_path"]:
+        ar_sub, ar_state = ("Starts with Path of Exile 2" if s["ar_autostart"] else "Click to open"), "Not running"
+    else:
+        ar_sub, ar_state = "Have it? Point to it in Settings", "Not found"
+
     tiles = "".join([
         _tile("spotify", icon(MUSIC), "Spotify", sp_sub, sp_state, sp_on, keys["spotify"]),
         _tile("obs", icon(REC), "OBS", ob_sub, ob_state, obs_on, keys["obs"]),
         _tile("twitch", icon(TV), "Twitch", tw_sub, tw_state, bool(ch), keys["twitch"]),
         _tile("chat", icon(CHAT), "Twitch Chat", chat_sub, chat_state, ctx.windows.chat_open, keys["chat"], quiet=True),
+        _tile("counters", icon(TALLY), "Counters", co_sub, co_state, co_on, keys.get("add_counter", "") and f'{keys["add_counter"]} adds'),
+        _tile("aspirant", icon(BOOK), "Aspirant's Record", ar_sub, ar_state, ar.connected, "", quiet=not ar.connected),
     ])
     show_set = " + ".join(TOOLS[t] for t in s["start_set"] if t in TOOLS) or "pick tools in Settings"
 
@@ -308,14 +335,68 @@ def settings_page(ctx) -> None:
                 with row:
                     ui.checkbox(name, value=key in s["start_set"], on_change=toggle).props("dark dense color=primary")
 
+        # Hotkeys
+        with ui.column().classes("sec w-full gap-1"):
+            ui.html('<div class="st">Hotkeys</div>', sanitize=False)
+            ui.html('<div class="hint">They work while a game is in front. Type one like <code>Ctrl+Alt+N</code>; it needs Ctrl, Alt '
+                    'or Win so it can\'t take a key your game needs. If a game already uses one, change it here. '
+                    'Clear a box to turn that hotkey off.</div>', sanitize=False)
+            ui.switch("Use hotkeys", value=s["hotkeys"],
+                      on_change=lambda e: (s.__setitem__("hotkeys", e.value), ctx.hotkeys_changed())).props("dark dense color=primary")
+            warn = ui.html("", sanitize=False)
+
+            def show_failed():
+                bad = ctx.hotkeys.failed if ctx.hotkeys else []
+                warn.set_content(f'<div class="hint bad">Another program already uses: {esc(", ".join(bad))}. '
+                                 'Pick a different one.</div>' if bad else "")
+
+            grid = ui.grid(columns=2).classes("w-full gap-x-3 gap-y-1")
+            for key, name in (("spotify", "Now Playing window"), ("obs", "OBS"), ("twitch", "Twitch"),
+                              ("chat", "Twitch Chat"), ("add_counter", "New counter (over your game)")):
+                def save(e, key=key):
+                    text = (e.sender.value or "").strip()
+                    tidy = format_hotkey(text)
+                    if text and not tidy:
+                        ui.notify(f'"{text}" isn\'t a hotkey I can use. Try something like Ctrl+Alt+N.', type="warning")
+                        e.sender.value = s["keys"].get(key, "")
+                        return
+                    e.sender.value = tidy
+                    keys = dict(s["keys"]); keys[key] = tidy
+                    s["keys"] = keys
+                    ctx.hotkeys_changed()
+                    ui.timer(0.6, show_failed, once=True)
+                with grid:
+                    ui.input(name, value=s["keys"].get(key, "")).props("dark dense outlined").classes("w-full").on("blur", save)
+            show_failed()
+
+        # Aspirant's Record
+        with ui.column().classes("sec w-full gap-1"):
+            ui.html('<div class="st">Aspirant\'s Record</div>', sanitize=False)
+            ar_status = ui.html("", sanitize=False)
+            ui.timer(1.0, lambda: ar_status.set_content(
+                f'<div class="hint">Status: <b>{esc(ctx.aspirant.status())}</b>. It\'s found by itself the first time it runs; '
+                'or paste where AspirantsRecord.exe is.</div>'))
+            ui.input("AspirantsRecord.exe location", value=s["ar_path"],
+                     on_change=lambda e: s.__setitem__("ar_path", (e.value or "").strip().strip('"'))) \
+                .props("dark dense outlined clearable").classes("w-full")
+            ui.switch("Start it hidden (no window, just the tray) when Path of Exile 2 opens", value=s["ar_autostart"],
+                      on_change=lambda e: s.__setitem__("ar_autostart", e.value)).props("dark dense color=primary")
+
+        # Counters
+        with ui.column().classes("sec w-full gap-1"):
+            ui.html('<div class="st">Counters</div>', sanitize=False)
+            ui.switch("Count keys for the counters while their game is in front. Only the keys you pick are "
+                      "looked at; nothing is recorded. Takes effect after a restart.", value=s["counters_on"],
+                      on_change=lambda e: s.__setitem__("counters_on", e.value)).props("dark dense color=primary")
+            ui.switch("Read my Twitch chat for counter commands like !tink (anonymous, read-only, nothing to sign up for)",
+                      value=s["chat_commands"],
+                      on_change=lambda e: (s.__setitem__("chat_commands", e.value), ctx.chat_reader.restart())) \
+                .props("dark dense color=primary")
+            ui.button("Open counters", on_click=lambda: ctx.windows.open_counters()).props("flat dense color=primary")
+
         # App
         with ui.column().classes("sec w-full gap-1"):
             ui.html('<div class="st">App</div>', sanitize=False)
-            ui.switch("Hotkeys Ctrl+Alt+1–4 (Spotify, OBS, Twitch, Chat). Takes effect after a restart.", value=s["hotkeys"],
-                      on_change=lambda e: s.__setitem__("hotkeys", e.value)).props("dark dense color=primary")
-            if ctx.hotkeys and ctx.hotkeys.failed:
-                ui.html(f'<div class="hint bad">Another program already uses: {esc(", ".join(LABEL[n] for n in ctx.hotkeys.failed))}</div>',
-                        sanitize=False)
             ui.switch("Close to the tray: closing the launcher keeps Stream Gear running by the clock, so overlays keep "
                       "working. Quit from the tray icon. Takes effect after a restart.", value=s["tray"],
                       on_change=lambda e: s.__setitem__("tray", e.value)).props("dark dense color=primary")

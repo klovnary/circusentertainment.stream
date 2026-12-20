@@ -19,6 +19,27 @@ Grab `CircusStreamGear.exe` from the [latest release](https://github.com/klovnar
 
 Windows may say "Windows protected your PC" because the app isn't signed yet. Click **More info → Run anyway**.
 
+## Counters
+
+Silly tallies for chat, in any game: open **Counters** from the launcher, or press **Ctrl+Alt+N** over your game for a
+small card that makes one for the game in front. A counter goes up from any of:
+
+- **a key or mouse button**, counted only while that game is the window in front (a held key counts once; typing in
+  the game's chat isn't counted). Only the keys you pick are looked at; nothing is recorded and nothing is sent to the game.
+- **your own hotkey**, for things no key can detect (a great drop).
+- **a Twitch chat command** like `!tink` (each chatter counts once per 30 seconds). Chat is read anonymously; no account,
+  login or app registration.
+
+Path of Exile 2 comes with Rolls, Life and Mana flasks downed, the Inventory management minigame and Loot goblin
+(Ctrl+Alt+L or `!tink`). Every hotkey can be changed in Settings → Hotkeys. Overlays: `/overlay/counters` (card 320×240,
+strip 880×90), in the game's own look (`skin=game`) or your theme (`skin=theme`).
+
+## Aspirant's Record
+
+If you have [Aspirant's Record](https://github.com/klovnary/aspirantsrecord), Stream Gear starts it hidden when Path of
+Exile 2 opens and shows its map card (`/overlay/poe-map`, card 400×380, strip 880×120): map timer, last maps and deaths,
+in the PoE look or your theme. Deaths also make moments ("Rolled right into it"), and a new character resets the counters.
+
 ## Look
 
 Settings → **Look** has three muted, tonal themes: **Slate** (cool blue-greys), **Sage** (soft green-greys) and **Clay** (warm taupe). Picking one recolours every window and the Now Playing overlay straight away. Text is set in [Inter](https://rsms.me/inter/) (SIL Open Font License, bundled).

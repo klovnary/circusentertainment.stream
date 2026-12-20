@@ -52,9 +52,9 @@ a { color: inherit; text-decoration: none; cursor: pointer; }
 .dot.on { background: var(--good); } .dot.off { border: 1px solid var(--dim); } .dot.red { background: var(--bad); }
 .dot.acc { background: var(--accent); }
 
-/* ---------------- launcher: a fixed 640x440 stage, scaled to the window (Windows display scaling safe) */
+/* ---------------- launcher: a fixed 640x520 stage, scaled to the window (Windows display scaling safe) */
 .lnfit { position: fixed; inset: 0; background: var(--bg); overflow: hidden; }
-.ln { position: absolute; left: 50%; top: 50%; width: 640px; height: 440px; overflow: hidden; box-sizing: border-box;
+.ln { position: absolute; left: 50%; top: 50%; width: 640px; height: 520px; overflow: hidden; box-sizing: border-box;
       transform: translate(-50%, -50%) scale(var(--s, 1)); transform-origin: 50% 50%;
       background: var(--bg); border: 1px solid var(--line); color: var(--text);
       font-family: 'Inter', 'Segoe UI', sans-serif; user-select: none; }
@@ -75,18 +75,19 @@ a { color: inherit; text-decoration: none; cursor: pointer; }
 .tile .ic { width: 36px; height: 36px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 8px;
             background: var(--panel); border: 1px solid var(--line); color: var(--accent); }
 .tile .tx { flex: 1; min-width: 0; }
-.tile .n { display: block; font-size: 14.5px; font-weight: 600; color: var(--text); }
+.tile .n { display: block; font-size: 14.5px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile .s { display: block; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
 .tile .st { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
 .tile .state { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
 .tile .key { font-size: 10px; color: var(--dim); }
-.go { position: absolute; left: 36px; right: 36px; top: 330px; display: flex; gap: 10px; }
+.go { position: absolute; left: 36px; right: 36px; top: 412px; display: flex; gap: 10px; }
 .show { flex: 1; height: 42px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer;
         border-radius: 8px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
         background: color-mix(in srgb, var(--accent) 15%, transparent); transition: background .15s; }
 .show:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); }
 .show .t { font-size: 14.5px; font-weight: 600; color: var(--text); }
 .show .s { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .n .badge { font-size: 10px; font-weight: 600; letter-spacing: .5px; color: var(--accent); margin-left: 6px; }
 .tool { height: 42px; box-sizing: border-box; display: flex; align-items: center; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line);
         background: var(--tile); font-size: 12.5px; font-weight: 500; color: var(--text); cursor: pointer; white-space: nowrap; }
 .tool:hover { border-color: var(--border); background: var(--panel); }
@@ -133,7 +134,7 @@ a { color: inherit; text-decoration: none; cursor: pointer; }
 
 /* ---------------- settings window */
 .set { color: var(--text); font-family: 'Inter', 'Segoe UI', sans-serif; font-size: 13px; padding: 16px 18px; }
-.set h1 { font-weight: 600; font-size: 20px; margin: 0; color: var(--text); }
+.set h1 { font-weight: 600; font-size: 20px; line-height: 1.3; margin: 0; color: var(--text); }
 .set .sub { color: var(--muted); margin-bottom: 2px; }
 .set .sec { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); padding: 10px 12px 10px; margin-top: 14px; box-sizing: border-box; }
 .set .st { font-size: 11px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--accent); }
@@ -168,7 +169,7 @@ html body { --q-primary: var(--accent) !important; }
 FIT_JS = """<script>
 (function () {
   function fit() {
-    var s = Math.min(window.innerWidth / 640, window.innerHeight / 440);
+    var s = Math.min(window.innerWidth / 640, window.innerHeight / 520);
     document.documentElement.style.setProperty('--s', Math.max(0.5, s).toFixed(4));
     var z = Math.min(window.innerWidth / 480, window.innerHeight / 64);
     document.documentElement.style.setProperty('--z', Math.max(0.6, z).toFixed(4));
@@ -217,3 +218,7 @@ SKIP = '<path d="M5 5l9 7-9 7z"/><path d="M18 5v14"/>'
 MIN = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 5.5h8" stroke="currentColor" stroke-width="1.3"/></svg>'
 CLOSE = '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" stroke-width="1.3"/></svg>'
 FULL = '<svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="2.5" width="8" height="7" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>'
+
+TALLY = '<path d="M5 5v14M9 5v14M13 5v14M17 5v14"/><path d="M3 15L19 9"/>'
+BOOK = '<path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/><path d="M9 8h5"/>'
+

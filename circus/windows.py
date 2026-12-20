@@ -57,6 +57,7 @@ class Windows:
     def __init__(self, ctx, base_url: str):
         self.ctx, self.base = ctx, base_url
         self.launcher = self.bar = self.settings_win = self.chat = self.np = None
+        self.counters_win = self.add_win = None
         self.quitting = False
         self.launcher_hidden = False
         try:
@@ -116,7 +117,7 @@ class Windows:
         g = self.ctx.settings["launcher"]
         api = _DragApi()
         self.launcher = self.webview.create_window(
-            "Circus Entertainment Stream Gear", self.base + "/launcher", width=640, height=440, x=g["x"], y=g["y"],
+            "Circus Entertainment Stream Gear", self.base + "/launcher", width=640, height=520, x=g["x"], y=g["y"],
             resizable=False, frameless=True, easy_drag=False, background_color=self.bg, text_select=False, js_api=api)
         api._w = self.launcher
         self._remember(self.launcher, "launcher")
@@ -139,7 +140,7 @@ class Windows:
     def quit(self) -> None:
         """Tray → Quit: close every window, which ends the app."""
         self.quitting = True
-        for name in ("bar", "np", "chat", "settings_win", "launcher"):
+        for name in ("bar", "np", "chat", "settings_win", "counters_win", "add_win", "launcher"):
             w = getattr(self, name, None)
             if w:
                 _safe(w.destroy)
@@ -216,6 +217,37 @@ class Windows:
             "Settings · Stream Gear", self.base + "/settings", width=560, height=600, resizable=True,
             min_size=(480, 420), background_color=self.bg)
         self.settings_win.events.closed += lambda: setattr(self, "settings_win", None)
+
+    def open_counters(self) -> None:
+        if not self.webview:
+            webbrowser.open(self.base + "/counters")
+            return
+        if self.counters_win:
+            _safe(self.counters_win.show)
+            _safe(self.counters_win.restore)
+            return
+        self.counters_win = self.webview.create_window(
+            "Counters · Stream Gear", self.base + "/counters", width=620, height=680, resizable=True,
+            min_size=(520, 420), background_color=self.bg)
+        self.counters_win.events.closed += lambda: setattr(self, "counters_win", None)
+
+    def open_add(self) -> None:
+        """The small new-counter card, on top of the game."""
+        if not self.webview:
+            webbrowser.open(self.base + "/add")
+            return
+        if self.add_win:
+            _safe(lambda: self.add_win.load_url(self.base + "/add"))
+            _safe(self.add_win.show)
+            return
+        self.add_win = self.webview.create_window(
+            "New counter · Stream Gear", self.base + "/add", width=460, height=470, resizable=False,
+            on_top=True, background_color=self.bg)
+        self.add_win.events.closed += lambda: setattr(self, "add_win", None)
+
+    def close_add(self) -> None:
+        w, self.add_win = self.add_win, None
+        self._destroy(w)
 
     # ------------------------------------------------------------ Now Playing window
     @property
